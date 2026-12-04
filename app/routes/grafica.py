@@ -1547,10 +1547,10 @@ def indicadores():
             mes_raw = row.get("mes")
             mes = int(mes_raw) if (mes_raw is not None and str(mes_raw).isdigit()) else 13
 
-            # Permitir registros históricos o sin mes
-            es_registro_historico = anio_row < 2026 or mes == 13
+            # Solo se trata como consolidado anual si el registro viene con mes 13
+            es_consolidado_anual = mes == 13
 
-            if not es_anual and not es_descarga_masiva and not es_registro_historico:
+            if not es_anual and not es_descarga_masiva and not es_consolidado_anual:
                 if meses_a_permitir and mes not in meses_a_permitir:
                     continue
 
@@ -1560,8 +1560,8 @@ def indicadores():
             tipologia_row = row.get("tipologia", "TODAS")
             valor = parse_float(row["valor"])
 
-            # Descarga mensual normal: mantiene el comportamiento directo
-            if not es_anual and not es_descarga_masiva and not es_registro_historico:
+            # Descarga mensual normal: mantiene el comportamiento directo por mes
+            if not es_anual and not es_descarga_masiva and not es_consolidado_anual:
                 data_acumulada.append({
                     "anio": anio_row,
                     "mes": mes,
@@ -1590,7 +1590,7 @@ def indicadores():
                 vista_mensual[key] += valor
 
         # INYECCIÓN DE VISTA CACHE A DATA_ACUMULADA
-        if es_anual or es_descarga_masiva or any(int(a) < 2026 for a in anios):
+        if es_anual or es_descarga_masiva or vista_anual_13:
             todas_las_claves = (
                 set(vista_mensual.keys())
                 | set(vista_anual_13.keys())
