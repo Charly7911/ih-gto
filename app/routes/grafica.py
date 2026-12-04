@@ -1538,7 +1538,9 @@ def indicadores():
         else:
             meses_a_permitir = meses_validos
 
-        vista_cache = {}
+        vista_mensual = defaultdict(float)
+        vista_anual_13 = defaultdict(float)
+        vista_max_recurso = defaultdict(float)
 
         for row in rows_v:
             anio_row = int(row["anio"])
@@ -1548,26 +1550,18 @@ def indicadores():
             # Permitir registros históricos o sin mes
             es_registro_historico = anio_row < 2026 or mes == 13
 
-            if not es_registro_historico and meses_a_permitir and mes not in meses_a_permitir:
-                continue
+            if not es_anual and not es_descarga_masiva and not es_registro_historico:
+                if meses_a_permitir and mes not in meses_a_permitir:
+                    continue
 
             indicador = str(row["indicador"]).strip().lower()
             clues_row = str(row["clues"]).strip().upper()
             unidad_row = row.get("nombre_unidad") or clues_row
             tipologia_row = row.get("tipologia", "TODAS")
-
-            key = (anio_row, clues_row, unidad_row, tipologia_row, indicador)
             valor = parse_float(row["valor"])
 
-            if es_anual or es_descarga_masiva or es_registro_historico:
-                if key not in vista_cache:
-                    vista_cache[key] = valor
-                else:
-                    if indicador in indicadores_max or indicador in cols_equipo_medico or indicador in cols_no_censables:
-                        vista_cache[key] = max(vista_cache[key], valor)
-                    else:
-                        vista_cache[key] += valor
-            else:
+            # En descarga mensual normal, mantiene el flujo directo sin tocarlo
+            if not es_anual and not es_descarga_masiva and not es_registro_historico:
                 data_acumulada.append({
                     "anio": anio_row,
                     "mes": mes,
@@ -1577,10 +1571,42 @@ def indicadores():
                     "indicador": indicador,
                     "valor": round(valor, 2),
                 })
+                continue
+
+            key = (anio_row, clues_row, unidad_row, tipologia_row, indicador)
+            es_recurso = (
+                indicador in indicadores_max
+                or indicador in cols_equipo_medico
+                or indicador in cols_no_censables
+            )
+
+            if es_recurso:
+                if key not in vista_max_recurso or valor > vista_max_recurso[key]:
+                    vista_max_recurso[key] = valor
+            elif mes == 13:
+                if valor > vista_anual_13[key]:
+                    vista_anual_13[key] = valor
+            else:
+                vista_mensual[key] += valor
 
         # INYECCIÓN DE VISTA CACHE A DATA_ACUMULADA
         if es_anual or es_descarga_masiva or any(int(a) < 2026 for a in anios):
-            for (anio, clues, unidad, tipologia, indicador), valor in vista_cache.items():
+            todas_las_claves = (
+                set(vista_mensual.keys())
+                | set(vista_anual_13.keys())
+                | set(vista_max_recurso.keys())
+            )
+
+            for key in todas_las_claves:
+                anio, clues, unidad, tipologia, indicador = key
+
+                if key in vista_max_recurso:
+                    valor_final = vista_max_recurso[key]
+                elif key in vista_mensual:
+                    valor_final = vista_mensual[key]
+                else:
+                    valor_final = vista_anual_13[key]
+
                 data_acumulada.append({
                     "anio": anio,
                     "mes": 13,
@@ -1588,7 +1614,7 @@ def indicadores():
                     "nombre_unidad": unidad,
                     "tipologia": tipologia,
                     "indicador": indicador,
-                    "valor": round(valor, 2),
+                    "valor": round(valor_final, 2),
                 })
 
     # ==========================================================
