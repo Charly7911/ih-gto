@@ -743,7 +743,7 @@ def indicadores():
     group_by = ",\n".join(group_by_cols)
     select_mes = "b.mes," if not quiere_anual else "13 AS mes,"
 
-    agg_camas = "AVG" if quiere_anual else "MAX"
+    agg_camas = "MAX"
 
     # ==========================================================
     # KPIS
@@ -1560,7 +1560,7 @@ def indicadores():
             tipologia_row = row.get("tipologia", "TODAS")
             valor = parse_float(row["valor"])
 
-            # En descarga mensual normal, mantiene el flujo directo sin tocarlo
+            # Descarga mensual normal: mantiene el comportamiento directo
             if not es_anual and not es_descarga_masiva and not es_registro_historico:
                 data_acumulada.append({
                     "anio": anio_row,
