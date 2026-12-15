@@ -250,7 +250,7 @@
             e.preventDefault(); // Evita envío automático del formulario
 
             let email = $('#email').val();
-            let validEmail = /^[\w\.-]+@(gmail\.com|hotmail\.com|guanajuato\.gob\.mx)$/i;
+            let validEmail = /^[\w\.-]+@(gmail\.com|hotmail\.com|outlook\.com|guanajuato\.gob\.mx)$/i;
 
             if (!validEmail.test(email)) {
                 $('#correo-error').show();
