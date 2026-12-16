@@ -1,13 +1,210 @@
+import calendar
+from collections import defaultdict
 import math
 
 import MySQLdb
-from flask import Blueprint, request, jsonify, render_template
-from flask_login import login_required, current_user
+from flask import Blueprint, jsonify, render_template, request
+from flask_login import current_user, login_required
+
 from app import mysql
-import calendar
-from collections import defaultdict
 
 grafica = Blueprint("grafica", __name__, url_prefix="/grafica")
+
+
+RECURSOS_FISICOS = [
+    "camas_total",
+    "quirofanos",
+    "camas_med_int",
+    "camas_cirugia",
+    "camas_gineco",
+    "camas_pediatria",
+    "camas_otros",
+    "hab_urgencias",
+    "hab_observacion",
+    "hab_quemados",
+    "hab_lab_parto",
+    "hab_recup_pp",
+    "hab_cirug_amb",
+    "hab_recup_pq",
+    "hab_cuid_int",
+    "hab_uci_adulto",
+    "hab_uci_ped",
+    "hab_otras_areas",
+    "total_no_censables",
+]
+
+INDICADORES_EQUIPO_MEDICO = {
+    "arco_c_analogo",
+    "arco_c_digital",
+    "bascula_estadimetro",
+    "bascula_bebe",
+    "camilla_radiotransp",
+    "cardiotocografo",
+    "carro_rojo_reanim",
+    "cuna_calor_rad",
+    "cuna_calor_rad_foto",
+    "defibrilador_monit",
+    "ecocardiografo",
+    "electrocardiografo",
+    "estuche_diag",
+    "incubadora_fototer",
+    "incubadora_trasl",
+    "incubadora_cuidados",
+    "lampara_quirurgica_doble",
+    "lampara_quir_port",
+    "lampara_quir_senc",
+    "mesa_quir_obs",
+    "mesa_exploracion",
+    "mesa_quir_gral",
+    "microscopio_rutina",
+    "monitor_radiacion",
+    "monitor_signos_vit_avanz",
+    "monitor_signos_neo",
+    "monitor_signos_bas",
+    "monitor_traslado",
+    "monitor_signos_int",
+    "monitor_signos_vit_neona",
+    "monitor_anestesia",
+    "negatoscopio",
+    "refrige_lab",
+    "sierra_yesos",
+    "ultrasonido_diag",
+    "unidad_anestesia_bas",
+    "ultrasonido_terap",
+    "unidad_dental",
+    "unidad_rx_analogo",
+    "unidad_rx_dental",
+    "unidad_rx_digital",
+    "unidad_rx_port_ana",
+    "unidad_rx_port_dig",
+    "fluoroscopio_dig",
+    "fluoroscopio_dig_analog",
+    "mastografo_digital",
+    "mastografo_estereo",
+    "mastografo_estereo_tomosin",
+    "microscopio_cirugia",
+    "resonancia_mag",
+    "tomografo_128",
+    "tomografo_16",
+    "tomografo_32",
+    "tomografo_64",
+}
+
+COLS_NO_CENSABLES = [
+    "hab_urgencias",
+    "inh_urgencias",
+    "tot_urgencias",
+    "hab_observacion",
+    "inh_observacion",
+    "tot_observacion",
+    "hab_cuid_int",
+    "inh_cuid_int",
+    "tot_cuid_int",
+    "hab_cirug_amb",
+    "inh_cirug_amb",
+    "tot_cirug_amb",
+    "hab_quemados",
+    "inh_quemados",
+    "tot_quemados",
+    "hab_lab_parto",
+    "inh_lab_parto",
+    "tot_lab_parto",
+    "hab_recup_pp",
+    "inh_recup_pp",
+    "tot_recup_pp",
+    "hab_recup_pq",
+    "inh_recup_pq",
+    "tot_recup_pq",
+    "hab_uci_adulto",
+    "inh_uci_adulto",
+    "tot_uci_adulto",
+    "hab_uci_ped",
+    "inh_uci_ped",
+    "tot_uci_ped",
+    "hab_otras_areas",
+    "inh_otras_areas",
+    "tot_otras_areas",
+]
+
+DEPENDENCIAS_KPIS = {
+    # --- PRODUCTIVIDAD DIARIA ---
+    "consultas_por_dia": ["consultas"],
+    "especialidad_por_dia": ["especialidad"],
+    "urgencias_por_dia": ["urgencias", "total_u"],
+    "nacimientos_por_dia": ["total_nacimientos", "nacimientos"],
+    # --- APEO Y SALUD MATERNA ---
+    "porcentaje_apeo": [
+        "apeo",
+        "total_apeo",
+        "eventos_obstetricos",
+        "total_nacimientos",
+        "nacimientos",
+        "abortos",
+    ],
+    "porcentaje_adolescente_apeo": [
+        "adolescente_apeo",
+        "eventos_obstetricos_adolescentes",
+    ],
+    "porcentaje_cesareas": ["nac_cesarea", "total_nacimientos", "nacimientos"],
+    # --- MORTALIDAD ---
+    "mortalidad_cruda": ["egre_defunciones", "defunciones", "total_egresos"],
+    "mortalidad_ajustada": [
+        "egre_defunciones_48h",
+        "defunciones_48h",
+        "total_egresos_48h",
+        "egresos_48h",
+    ],
+    # --- OCUPACIÓN ---
+    "porcentaje_ocupacion": ["dias_p", "dias_cama_total"],
+    "porcentaje_ocupacion_med_interna": ["dias_p_med_int", "dias_cama_med"],
+    "porcentaje_ocupacion_cirugia": ["dias_p_cirugia", "dias_cama_cir"],
+    "porcentaje_ocupacion_pediatria": ["dias_p_pediatria", "dias_cama_ped"],
+    "porcentaje_ocupacion_gineco": ["dias_p_gineco", "dias_cama_gin"],
+    "porcentaje_ocupacion_otros": ["dias_p_otros", "dias_cama_otros"],
+    # --- ESTANCIA Y ROTACIÓN ---
+    "prom_dias_estancia": ["dias_estancia", "dias_estancia_sum", "total_egresos"],
+    "prom_dias_estancia_med_interna": [
+        "dias_est_med",
+        "dias_estancia_med_interna",
+        "egre_med_interna",
+        "med_interna",
+    ],
+    "prom_dias_estancia_cirugia": [
+        "dias_est_cir",
+        "dias_estancia_cirugia",
+        "egre_cirugia",
+        "cirugia",
+    ],
+    "prom_dias_estancia_pediatria": [
+        "dias_est_ped",
+        "dias_estancia_pediatria",
+        "egre_pediatria",
+        "pediatria",
+    ],
+    "prom_dias_estancia_gineco": [
+        "dias_est_gin",
+        "dias_estancia_ginecobstetricia",
+        "egre_gineco",
+        "ginecobstetricia",
+    ],
+    "prom_dias_estancia_otros": [
+        "dias_est_otros",
+        "dias_estancia_otros",
+        "egre_otros",
+        "otros",
+    ],
+    "indice_rotacion": ["total_egresos", "camas_total", "egresos"],
+    "interv_sustitucion": ["camas_total", "dias_p", "total_egresos"],
+    # --- URGENCIAS Y QUIRÓFANO ---
+    "porcentaje_calificada": ["calificada", "urgencias", "total_u"],
+    "prom_inter_diarias_qx": ["total_proced_dentro", "cirugias", "quirofanos"],
+}
+
+
+def _debe_incluir_indicador(ind_lower, indicadores_solic_set, es_descarga_masiva):
+    if indicadores_solic_set:
+        return ind_lower in indicadores_solic_set
+    return bool(es_descarga_masiva)
 
 
 @grafica.route("/")
@@ -15,9 +212,6 @@ grafica = Blueprint("grafica", __name__, url_prefix="/grafica")
 def grafica_home():
     cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
 
-    # 1. CONSULTA DE UNIDADES UNIFICADA
-    # Usamos el catálogo como base para que el nombre sea el "oficial"
-    # El INNER JOIN con la vista asegura que solo aparezcan unidades que tienen datos
     cur.execute("""
         SELECT DISTINCT 
             c.clues, 
@@ -29,7 +223,6 @@ def grafica_home():
     """)
     unidades_data = cur.fetchall()
 
-    # 2. CONSULTA DE AÑOS REALES
     cur.execute("""
         SELECT DISTINCT anio 
         FROM vw_indicadores_unificados 
@@ -40,7 +233,6 @@ def grafica_home():
 
     cur.close()
 
-    # Fallback de años por seguridad
     if not anios_reales:
         anios_reales = [2023, 2024, 2025, 2026]
 
@@ -52,11 +244,9 @@ def grafica_home():
     )
 
 
-
 # ==========================================================
 # FUNCIÓN TOTAL GENERAL (SIN DUPLICACIÓN DE DATOS)
 # ==========================================================
-
 def generar_total_general(
     data_acumulada,
     meses_validos,
@@ -74,49 +264,29 @@ def generar_total_general(
         def calcular_kpis(data, dias):
             return {}
 
-    RECURSOS_FISICOS = [
-        "camas_total", "quirofanos", "camas_med_int", "camas_cirugia",
-        "camas_gineco", "camas_pediatria", "camas_otros", "hab_urgencias",
-        "hab_observacion", "hab_quemados", "hab_lab_parto", "hab_recup_pp",
-        "hab_cirug_amb", "hab_recup_pq", "hab_cuid_int", "hab_uci_adulto",
-        "hab_uci_ped", "hab_otras_areas", "total_no_censables",
-    ]
-
-    indicadores_equipo_medico = {
-        "arco_c_analogo", "arco_c_digital", "bascula_estadimetro", "bascula_bebe",
-        "camilla_radiotransp", "cardiotocografo", "carro_rojo_reanim", "cuna_calor_rad",
-        "cuna_calor_rad_foto", "defibrilador_monit", "ecocardiografo", "electrocardiografo",
-        "estuche_diag", "incubadora_fototer", "incubadora_trasl", "incubadora_cuidados",
-        "lampara_quirurgica_doble", "lampara_quir_port", "lampara_quir_senc", "mesa_quir_obs",
-        "mesa_exploracion", "mesa_quir_gral", "microscopio_rutina", "monitor_radiacion",
-        "monitor_signos_vit_avanz", "monitor_signos_neo", "monitor_signos_bas", "monitor_traslado",
-        "monitor_signos_int", "monitor_signos_vit_neona", "monitor_anestesia", "negatoscopio",
-        "refrige_lab", "sierra_yesos", "ultrasonido_diag", "unidad_anestesia_bas",
-        "ultrasonido_terap", "unidad_dental", "unidad_rx_analogo", "unidad_rx_dental",
-        "unidad_rx_digital", "unidad_rx_port_ana", "unidad_rx_port_dig", "fluoroscopio_dig",
-        "fluoroscopio_dig_analog", "mastografo_digital", "mastografo_estereo",
-        "mastografo_estereo_tomosin", "microscopio_cirugia", "resonancia_mag",
-        "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64",
-    }
-
-    SUM_FIELDS = set(SUM_FIELDS) | indicadores_equipo_medico if SUM_FIELDS else indicadores_equipo_medico
+    sum_fields_combinados = (
+        set(SUM_FIELDS) | INDICADORES_EQUIPO_MEDICO
+        if SUM_FIELDS
+        else INDICADORES_EQUIPO_MEDICO
+    )
 
     if not data_acumulada:
         return []
 
     indicadores_solic_set = (
-        {ind.lower() for ind in indicadores_solicitados}
+        {str(ind).lower().strip() for ind in indicadores_solicitados if str(ind).strip()}
         if isinstance(indicadores_solicitados, (list, set, tuple)) and indicadores_solicitados
         else set()
     )
 
     recursos_set = {r.lower() for r in RECURSOS_FISICOS}
-    sum_fields_set = {s.lower() for s in SUM_FIELDS}
+    sum_fields_set = {str(s).lower() for s in sum_fields_combinados}
 
-    # 🟢 FIX 1: FILTRAR ÚNICAMENTE LAS FILAS INDIVIDUALES (IGNORAR FILAS TOTALES PREVIAS)
+    # Filtrar únicamente las filas individuales (ignorar filas totales previas)
     data_limpia = [
-        r for r in data_acumulada 
-        if r.get("clues") != "TOTAL" 
+        r
+        for r in data_acumulada
+        if r.get("clues") != "TOTAL"
         and r.get("nombre_unidad") not in ["TOTAL GENERAL", "TOTAL GRUPO"]
         and not str(r.get("clues", "")).startswith("GRUPO_")
     ]
@@ -130,10 +300,11 @@ def generar_total_general(
         if r.get("nombre_unidad")
     }
 
-    es_anual_puro = all(r.get("mes") == 13 for r in data_limpia if r.get("mes") is not None)
+    es_anual_puro = all(
+        r.get("mes") == 13 for r in data_limpia if r.get("mes") is not None
+    )
     resultados = []
 
-    # 🟢 FIX 2: CONSTRUIR BASE SUMANDO DIRECTAMENTE CADA REGISTRO DE UNIDAD
     def construir_base(registros):
         base = defaultdict(float)
         recursos_map = defaultdict(lambda: defaultdict(float))
@@ -158,26 +329,25 @@ def generar_total_general(
                     except (ValueError, TypeError):
                         continue
 
-            # B. Campos Sumables (Sumar sin deduplicar por CLUES)
+            # B. Campos Sumables
             if indicador in sum_fields_set:
                 base[indicador] += val
             else:
-                for campo in SUM_FIELDS:
-                    campo_lower = campo.lower()
+                for campo in sum_fields_combinados:
+                    campo_lower = str(campo).lower()
                     if campo_lower in x:
                         try:
                             base[campo_lower] += float(x.get(campo_lower) or 0)
                         except (ValueError, TypeError):
                             pass
 
-        # Asignar la suma consolidada de recursos físicos
         for campo in RECURSOS_FISICOS:
             campo_lower = campo.lower()
             base[campo_lower] = sum(recursos_map[campo_lower].values())
 
         # C. Campos Máximos
         for campo in MAX_FIELDS:
-            campo_lower = campo.lower()
+            campo_lower = str(campo).lower()
             if campo_lower not in recursos_set and campo_lower not in sum_fields_set:
                 valores = []
                 for x in registros:
@@ -192,83 +362,92 @@ def generar_total_general(
 
         return base
 
-    # ==========================================
     # CASO 1: UNA SOLA UNIDAD - MENSUAL / ACUMULADO
-    # ==========================================
     if len(unidades) == 1 and not es_anual_puro:
         anios_presentes = {r["anio"] for r in data_limpia if "anio" in r}
 
         for anio in anios_presentes:
             registros_anio = [
-                r for r in data_limpia
+                r
+                for r in data_limpia
                 if r.get("anio") == anio and r.get("mes") != 13
             ]
-
             if not registros_anio:
                 continue
 
             base = construir_base(registros_anio)
-            meses_en_registro = {int(r["mes"]) for r in registros_anio if r.get("mes") is not None}
-            dias = sum(calendar.monthrange(anio, m)[1] for m in meses_en_registro) if meses_en_registro else 30
-            
+            meses_en_registro = {
+                int(r["mes"]) for r in registros_anio if r.get("mes") is not None
+            }
+            dias = (
+                sum(calendar.monthrange(anio, m)[1] for m in meses_en_registro)
+                if meses_en_registro
+                else 30
+            )
+
             dataset = dict(base)
             if callable(calcular_kpis):
-                kpis = calcular_kpis(base, dias)
-                dataset.update(kpis)
+                dataset.update(calcular_kpis(base, dias))
 
             mes_rep = max(meses_en_registro) if meses_en_registro else 12
 
             for indicador, valor in dataset.items():
-                ind_lower = str(indicador).lower()
-                if es_descarga_masiva or ind_lower in indicadores_solic_set:
-                    resultados.append({
-                        "anio": anio,
-                        "mes": mes_rep,
-                        "clues": "TOTAL",
-                        "nombre_unidad": "TOTAL GENERAL",
-                        "tipologia": "TODAS",
-                        "indicador": ind_lower,
-                        "valor": round(float(valor or 0), 2)
-                    })
+                ind_lower = str(indicador).lower().strip()
+                if _debe_incluir_indicador(
+                    ind_lower, indicadores_solic_set, es_descarga_masiva
+                ):
+                    resultados.append(
+                        {
+                            "anio": anio,
+                            "mes": mes_rep,
+                            "clues": "TOTAL",
+                            "nombre_unidad": "TOTAL GENERAL",
+                            "tipologia": "TODAS",
+                            "indicador": ind_lower,
+                            "valor": round(float(valor or 0), 2),
+                        }
+                    )
 
         return resultados
 
-    # ==========================================
     # CASO 2: DESCARGA ANUAL (MES 13)
-    # ==========================================
     if es_anual_puro:
         anios_presentes = {r["anio"] for r in data_limpia if "anio" in r}
 
         for anio in anios_presentes:
             registros_anio = [r for r in data_limpia if r.get("anio") == anio]
             base = construir_base(registros_anio)
-            dias = sum(calendar.monthrange(anio, m)[1] for m in meses_validos) if meses_validos else 365
+            dias = (
+                sum(calendar.monthrange(anio, m)[1] for m in meses_validos)
+                if meses_validos
+                else 365
+            )
 
             dataset = dict(base)
             if callable(calcular_kpis):
-                kpis = calcular_kpis(base, dias)
-                dataset.update(kpis)
+                dataset.update(calcular_kpis(base, dias))
 
             for indicador, valor in dataset.items():
-                ind_lower = str(indicador).lower()
-                if es_descarga_masiva or ind_lower in indicadores_solic_set:
-                    resultados.append({
-                        "anio": anio,
-                        "mes": 13,
-                        "clues": "TOTAL",
-                        "nombre_unidad": "TOTAL GRUPO",
-                        "tipologia": "TODAS",
-                        "indicador": ind_lower,
-                        "valor": round(float(valor or 0), 2)
-                    })
+                ind_lower = str(indicador).lower().strip()
+                if _debe_incluir_indicador(
+                    ind_lower, indicadores_solic_set, es_descarga_masiva
+                ):
+                    resultados.append(
+                        {
+                            "anio": anio,
+                            "mes": 13,
+                            "clues": "TOTAL",
+                            "nombre_unidad": "TOTAL GRUPO",
+                            "tipologia": "TODAS",
+                            "indicador": ind_lower,
+                            "valor": round(float(valor or 0), 2),
+                        }
+                    )
 
         return resultados
 
-    # ==========================================
     # CASO 3: DESGLOSE MENSUAL (1 A 12 MESES)
-    # ==========================================
     grupos = defaultdict(list)
-
     for r in data_limpia:
         mes_val = r.get("mes")
         if mes_val is not None and mes_val != 13 and r.get("anio"):
@@ -280,50 +459,33 @@ def generar_total_general(
 
         dataset = dict(base)
         if callable(calcular_kpis):
-            kpis = calcular_kpis(base, dias)
-            dataset.update(kpis)
+            dataset.update(calcular_kpis(base, dias))
 
         for indicador, valor in dataset.items():
-            ind_lower = str(indicador).lower()
-            if es_descarga_masiva or ind_lower in indicadores_solic_set:
-                resultados.append({
-                    "anio": anio,
-                    "mes": mes,
-                    "clues": "TOTAL",
-                    "nombre_unidad": "TOTAL GRUPO",
-                    "tipologia": "TODAS",
-                    "indicador": ind_lower,
-                    "valor": round(float(valor or 0), 2)
-                })
+            ind_lower = str(indicador).lower().strip()
+            if _debe_incluir_indicador(
+                ind_lower, indicadores_solic_set, es_descarga_masiva
+            ):
+                resultados.append(
+                    {
+                        "anio": anio,
+                        "mes": mes,
+                        "clues": "TOTAL",
+                        "nombre_unidad": "TOTAL GRUPO",
+                        "tipologia": "TODAS",
+                        "indicador": ind_lower,
+                        "valor": round(float(valor or 0), 2),
+                    }
+                )
 
     return resultados
-
-
 
 
 @grafica.route("/api/indicadores")
 @login_required
 def indicadores():
-
-    cols_equipo_medico = []
-    indicadores_max = {}
-    calcular_kpis = None
-    
-
     if not current_user.is_authenticated:
-        return jsonify({
-            "error": "sesion_expirada"
-        }), 401
-
-
-    RECURSOS_FISICOS = [
-            "camas_total", "quirofanos", "camas_med_int", "camas_cirugia",
-            "camas_gineco", "camas_pediatria", "camas_otros", "hab_urgencias",
-            "hab_observacion", "hab_quemados", "hab_lab_parto", "hab_recup_pp",
-            "hab_cirug_amb", "hab_recup_pq", "hab_cuid_int", "hab_uci_adulto",
-            "hab_uci_ped", "hab_otras_areas", "total_no_censables",
-        ]
-
+        return jsonify({"error": "sesion_expirada"}), 401
 
     kpis_calculados = [
         "especialidad",
@@ -416,19 +578,15 @@ def indicadores():
         "prom_estancia_med_int",
         "prom_estancia_med_interna",
         "prom_dias_estancia_med_interna",
-        
         "prom_estancia_cir",
         "prom_estancia_cirugia",
         "prom_dias_estancia_cirugia",
-        
         "prom_estancia_ped",
         "prom_estancia_pediatria",
         "prom_dias_estancia_pediatria",
-        
         "prom_estancia_gin",
         "prom_estancia_gineco",
         "prom_dias_estancia_gineco",
-        
         "prom_estancia_otr",
         "prom_estancia_otros",
         "prom_dias_estancia_otros",
@@ -455,12 +613,9 @@ def indicadores():
         "total_no_censables",
     ]
 
-    # ==========================================================
-    # CAMPOS SUMABLES
-    # ==========================================================
     SUM_FIELDS = [
         "total_egresos",
-       "dias_est_med",
+        "dias_est_med",
         "dias_est_cir",
         "dias_est_ped",
         "dias_est_gin",
@@ -509,7 +664,6 @@ def indicadores():
         "accidentes",
         "pediatrica",
         "ginecobstetricia",
-        # 👇 ESTOS SON LOS IMPORTANTES
         "nac_cesarea",
         "total_nacimientos",
         "nac_eutocico",
@@ -557,11 +711,6 @@ def indicadores():
         "dias_cama_otros",
     ]
 
-
-    #PARTE 2
-    # ==========================================================
-    # CAMPOS MAX
-    # ==========================================================
     MAX_FIELDS = [
         "camas_total",
         "quirofanos",
@@ -584,100 +733,43 @@ def indicadores():
         "total_no_censables",
     ]
 
-    indicadores_equipo_medico = {
-        "arco_c_analogo",
-        "arco_c_digital",
-        "bascula_estadimetro",
-        "bascula_bebe",
-        "camilla_radiotransp",
-        "cardiotocografo",
-        "carro_rojo_reanim",
-        "cuna_calor_rad",
-        "cuna_calor_rad_foto",
-        "defibrilador_monit",
-        "ecocardiografo",
-        "electrocardiografo",
-        "estuche_diag",
-        "incubadora_fototer",
-        "incubadora_trasl",
-        "incubadora_cuidados",
-        "lampara_quirurgica_doble",
-        "lampara_quir_port",
-        "lampara_quir_senc",
-        "mesa_quir_obs",
-        "mesa_exploracion",
-        "mesa_quir_gral",
-        "microscopio_rutina",
-        "monitor_radiacion",
-        "monitor_signos_vit_avanz",
-        "monitor_signos_neo",
-        "monitor_signos_bas",
-        "monitor_traslado",
-        "monitor_signos_int",
-        "monitor_signos_vit_neona",
-        "monitor_anestesia",
-        "negatoscopio",
-        "refrige_lab",
-        "sierra_yesos",
-        "ultrasonido_diag",
-        "unidad_anestesia_bas",
-        "ultrasonido_terap",
-        "unidad_dental",
-        "unidad_rx_analogo",
-        "unidad_rx_dental",
-        "unidad_rx_digital",
-        "unidad_rx_port_ana",
-        "unidad_rx_port_dig",
-        "fluoroscopio_dig",
-        "fluoroscopio_dig_analog",
-        "mastografo_digital",
-        "mastografo_estereo",
-        "mastografo_estereo_tomosin",
-        "microscopio_cirugia",
-        "resonancia_mag",
-        "tomografo_128",
-        "tomografo_16",
-        "tomografo_32",
-        "tomografo_64",
-        }
-    
+    cols_equipo_medico = sorted(INDICADORES_EQUIPO_MEDICO)
 
-    cols_no_censables = [
-            "hab_urgencias", "inh_urgencias", "tot_urgencias",
-            "hab_observacion", "inh_observacion", "tot_observacion",
-            "hab_cuid_int", "inh_cuid_int", "tot_cuid_int",
-            "hab_cirug_amb", "inh_cirug_amb", "tot_cirug_amb",
-            "hab_quemados", "inh_quemados", "tot_quemados",
-            "hab_lab_parto", "inh_lab_parto", "tot_lab_parto",
-            "hab_recup_pp", "inh_recup_pp", "tot_recup_pp",
-            "hab_recup_pq", "inh_recup_pq", "tot_recup_pq",
-            "hab_uci_adulto", "inh_uci_adulto", "tot_uci_adulto",
-            "hab_uci_ped", "inh_uci_ped", "tot_uci_ped",
-            "hab_otras_areas", "inh_otras_areas", "tot_otras_areas",
-        ]
+    indicadores_max = {
+        "camas_cirugia",
+        "camas_gineco",
+        "camas_med_int",
+        "camas_otros",
+        "camas_pediatria",
+        "camas_total",
+        "quirofanos",
+        "hab_cirug_amb",
+        "hab_cuid_int",
+        "hab_lab_parto",
+        "hab_observacion",
+        "hab_otras_areas",
+        "hab_quemados",
+        "hab_recup_pp",
+        "hab_recup_pq",
+        "hab_uci_adulto",
+        "hab_uci_ped",
+        "hab_urgencias",
+    }
 
-   
     # ==========================================================
-    # PARAMETROS
+    # PARÁMETROS
     # ==========================================================
-
-    
-
-    # Leer parámetros con soporte fallback
     unidades = (
         request.args.getlist("clues[]")
         or request.args.getlist("unidades[]")
         or request.args.getlist("clues")
     )
 
-    # 🔑 RECOLECCIÓN DE CLUES DE GRUPOS (HG, HC, HE, TODAS):
-    # Si viene vacía 'unidades', extraemos todas las CLUES enviadas en los arreglos 'grupo_X_clues[]'
     for key in request.args.keys():
         if key.startswith("grupo_") and key.endswith("_clues[]"):
             unidades.extend(request.args.getlist(key))
 
-    # Deduplicar
-    unidades = list(set([u for u in unidades if u]))
+    unidades = list(dict.fromkeys([str(u).strip() for u in unidades if str(u).strip()]))
 
     anios_raw = request.args.getlist("anios[]") or request.args.getlist("anios")
     meses_raw = request.args.getlist("meses[]") or request.args.getlist("meses")
@@ -686,12 +778,14 @@ def indicadores():
         request.args.getlist("indicadores[]")
         or request.args.getlist("indicadores")
     )
-    indicadores_solicitados = [i.strip().lower() for i in indicadores_solicitados]
+    indicadores_solicitados = [
+        str(i).strip().lower() for i in indicadores_solicitados if str(i).strip()
+    ]
+    indicadores_solicitados_set = set(indicadores_solicitados)
 
     tipologia = request.args.get("tipologia", "TODAS")
     modo_agrupacion = request.args.get("modo", "acumulado")
 
-    # Normalizar numéricos
     anios = [int(a) for a in anios_raw if str(a).isdigit()]
     meses = [int(m) for m in meses_raw if str(m).isdigit()]
 
@@ -707,52 +801,258 @@ def indicadores():
     # ==========================================================
     # FLAGS DE EJECUCIÓN
     # ==========================================================
-
-    es_descarga_masiva = len(indicadores_solicitados) == 0
+    es_descarga_masiva = len(indicadores_solicitados_set) == 0
 
     quiere_kpis = es_descarga_masiva or any(
         i in kpis_calculados
-        or i in indicadores_equipo_medico
-        or i in DEPENDENCIAS_KPIS # 👈 Si está en las dependencias, ¡también quiere KPIs!
+        or i in INDICADORES_EQUIPO_MEDICO
+        or i in DEPENDENCIAS_KPIS
         or i.startswith("prom_estancia_")
         or i.startswith("prom_dias_estancia")
-        for i in indicadores_solicitados
+        for i in indicadores_solicitados_set
     )
 
-    quiere_vistas = es_descarga_masiva or any(
-        i not in kpis_calculados for i in indicadores_solicitados
-    )
+    insumos_necesarios = set()
+    for ind_req in indicadores_solicitados_set:
+        if ind_req in DEPENDENCIAS_KPIS:
+            insumos_necesarios.update(
+                {str(dep).lower().strip() for dep in DEPENDENCIAS_KPIS[ind_req]}
+            )
 
     cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
     data_acumulada = []
 
-    # PARTE 3
     # ==========================================================
     # CONFIGURACIÓN BASE DE GROUP BY
     # ==========================================================
-
-    # 🔑 Para que Python pueda agrupar por cada subgrupo, la consulta SQL siempre 
-    # debe traer el desglose por CLUES. De esa forma 'generar_total_general'
-    # suma los absolutos y calcula la mortalidad/ocupación exacta por grupo.
-    group_by_cols = ["b.anio", "b.clues", "COALESCE(c.nombre_unidad, b.clues)", "COALESCE(c.tipologia, 'TODAS')"]
-    select_unidad = "b.clues, COALESCE(c.nombre_unidad, b.clues) AS nombre_unidad, COALESCE(c.tipologia, 'TODAS') AS tipologia,"
+    group_by_cols = [
+        "b.anio",
+        "b.clues",
+        "COALESCE(c.nombre_unidad, b.clues)",
+        "COALESCE(c.tipologia, 'TODAS')",
+    ]
+    select_unidad = (
+        "b.clues, COALESCE(c.nombre_unidad, b.clues) AS nombre_unidad, "
+        "COALESCE(c.tipologia, 'TODAS') AS tipologia,"
+    )
 
     if not quiere_anual:
         group_by_cols.append("b.mes")
 
     group_by = ",\n".join(group_by_cols)
     select_mes = "b.mes," if not quiere_anual else "13 AS mes,"
-
     agg_camas = "MAX"
 
     # ==========================================================
-    # KPIS
+    # FUNCIONES DE CÁLCULO
     # ==========================================================
+    def parse_float(val):
+        if val is None:
+            return 0.0
+        try:
+            f_val = float(val)
+            return 0.0 if math.isnan(f_val) else f_val
+        except (ValueError, TypeError):
+            return 0.0
 
+    def calcular_ocupacion(dias_paciente, camas_servicio, dias_periodo):
+        dp = parse_float(dias_paciente)
+        camas = parse_float(camas_servicio)
+        dias = parse_float(dias_periodo)
+        dias_cama_disponibles = camas * dias
+        return (
+            round((dp / dias_cama_disponibles) * 100.0, 2)
+            if dias_cama_disponibles > 0
+            else 0.0
+        )
+
+    def obtener_dias_mes(anio_val, mes_val):
+        try:
+            return float(calendar.monthrange(int(anio_val), int(mes_val))[1])
+        except Exception:
+            return 30.0
+
+    def calcular_kpis(data, dias=None, anio=None, mes=None):
+        if anio and mes:
+            dias_val = obtener_dias_mes(anio, mes)
+        elif dias and parse_float(dias) > 0:
+            dias_val = parse_float(dias)
+        else:
+            dias_val = 30.0
+
+        egresos = parse_float(data.get("total_egresos"))
+        camas = parse_float(data.get("camas_total") or data.get("camas"))
+        quirofanos = parse_float(data.get("quirofanos"))
+
+        nacimientos = parse_float(
+            data.get("total_nacimientos") or data.get("nacimientos")
+        )
+        abortos = parse_float(data.get("abortos"))
+        eventos = parse_float(data.get("eventos_obstetricos")) or (
+            nacimientos + abortos
+        )
+
+        adolescente_apeo = parse_float(data.get("adolescente_apeo"))
+        eventos_obstetricos_adolescentes = parse_float(
+            data.get("eventos_obstetricos_adolescentes")
+        )
+
+        dias_est_med = parse_float(
+            data.get("dias_est_med") or data.get("dias_estancia_med_interna")
+        )
+        dias_est_cir = parse_float(
+            data.get("dias_est_cir") or data.get("dias_estancia_cirugia")
+        )
+        dias_est_ped = parse_float(
+            data.get("dias_est_ped") or data.get("dias_estancia_pediatria")
+        )
+        dias_est_gin = parse_float(
+            data.get("dias_est_gin") or data.get("dias_estancia_ginecobstetricia")
+        )
+        dias_est_otr = parse_float(
+            data.get("dias_est_otros") or data.get("dias_estancia_otros")
+        )
+
+        egresos_med = parse_float(
+            data.get("egre_med_interna") or data.get("med_interna")
+        )
+        egresos_cir = parse_float(data.get("egre_cirugia") or data.get("cirugia"))
+        egresos_ped = parse_float(data.get("egre_pediatria") or data.get("pediatria"))
+        egresos_gin = parse_float(
+            data.get("egre_gineco") or data.get("ginecobstetricia")
+        )
+        egresos_otr = parse_float(data.get("egre_otros") or data.get("otros"))
+
+        v_med = round(dias_est_med / egresos_med, 2) if egresos_med > 0 else 0.0
+        v_cir = round(dias_est_cir / egresos_cir, 2) if egresos_cir > 0 else 0.0
+        v_ped = round(dias_est_ped / egresos_ped, 2) if egresos_ped > 0 else 0.0
+        v_gin = round(dias_est_gin / egresos_gin, 2) if egresos_gin > 0 else 0.0
+        v_otr = round(dias_est_otr / egresos_otr, 2) if egresos_otr > 0 else 0.0
+
+        urgencias_tot = parse_float(data.get("urgencias") or data.get("total_u"))
+
+        camas_med = parse_float(data.get("camas_med")) or (
+            parse_float(data.get("dias_cama_med")) / 30.0
+        )
+        camas_cir = parse_float(data.get("camas_cir")) or (
+            parse_float(data.get("dias_cama_cir")) / 30.0
+        )
+        camas_ped = parse_float(data.get("camas_ped")) or (
+            parse_float(data.get("dias_cama_ped")) / 30.0
+        )
+        camas_gin = parse_float(data.get("camas_gin")) or (
+            parse_float(data.get("dias_cama_gin")) / 30.0
+        )
+        camas_otr = parse_float(data.get("camas_otros")) or (
+            parse_float(data.get("dias_cama_otros")) / 30.0
+        )
+
+        total_egresos_48h = parse_float(data.get("total_egresos_48h"))
+
+        return {
+            "consultas_por_dia": round(parse_float(data.get("consultas")) / dias_val, 2),
+            "especialidad_por_dia": round(
+                parse_float(data.get("especialidad")) / dias_val, 2
+            ),
+            "urgencias_por_dia": round(urgencias_tot / dias_val, 2),
+            "porcentaje_calificada": (
+                round((parse_float(data.get("calificada")) / urgencias_tot) * 100.0, 2)
+                if urgencias_tot > 0
+                else 0.0
+            ),
+            "nacimientos_por_dia": round(nacimientos / dias_val, 2),
+            "porcentaje_cesareas": (
+                round((parse_float(data.get("nac_cesarea")) / nacimientos) * 100.0, 2)
+                if nacimientos > 0
+                else 0.0
+            ),
+            "prom_inter_diarias_qx": (
+                round(
+                    parse_float(data.get("total_proced_dentro"))
+                    / (quirofanos * dias_val),
+                    2,
+                )
+                if (quirofanos > 0 and dias_val > 0)
+                else 0.0
+            ),
+            "porcentaje_apeo": (
+                round(
+                    (
+                        parse_float(data.get("apeo") or data.get("total_apeo"))
+                        / eventos
+                    )
+                    * 100.0,
+                    2,
+                )
+                if eventos > 0
+                else 0.0
+            ),
+            "porcentaje_adolescente_apeo": (
+                round(
+                    (adolescente_apeo * 100.0) / eventos_obstetricos_adolescentes, 2
+                )
+                if eventos_obstetricos_adolescentes > 0
+                else 0.0
+            ),
+            "porcentaje_ocupacion": calcular_ocupacion(
+                data.get("dias_p"), camas, dias_val
+            ),
+            "porcentaje_ocupacion_med_interna": calcular_ocupacion(
+                data.get("dias_p_med_int"), camas_med, dias_val
+            ),
+            "porcentaje_ocupacion_cirugia": calcular_ocupacion(
+                data.get("dias_p_cirugia"), camas_cir, dias_val
+            ),
+            "porcentaje_ocupacion_pediatria": calcular_ocupacion(
+                data.get("dias_p_pediatria"), camas_ped, dias_val
+            ),
+            "porcentaje_ocupacion_gineco": calcular_ocupacion(
+                data.get("dias_p_gineco"), camas_gin, dias_val
+            ),
+            "porcentaje_ocupacion_otros": calcular_ocupacion(
+                data.get("dias_p_otros"), camas_otr, dias_val
+            ),
+            "prom_dias_estancia": (
+                round(parse_float(data.get("dias_estancia")) / egresos, 2)
+                if egresos > 0
+                else 0.0
+            ),
+            "prom_dias_estancia_med_interna": v_med,
+            "prom_dias_estancia_cirugia": v_cir,
+            "prom_dias_estancia_pediatria": v_ped,
+            "prom_dias_estancia_gineco": v_gin,
+            "prom_dias_estancia_otros": v_otr,
+            "indice_rotacion": round(egresos / camas, 2) if camas > 0 else 0.0,
+            "interv_sustitucion": (
+                round(
+                    (((camas * dias_val) - parse_float(data.get("dias_p"))) / egresos),
+                    2,
+                )
+                if egresos > 0
+                else 0.0
+            ),
+            "mortalidad_cruda": (
+                round((parse_float(data.get("egre_defunciones")) * 1000.0) / egresos, 2)
+                if egresos > 0
+                else 0.0
+            ),
+            "mortalidad_ajustada": (
+                round(
+                    (parse_float(data.get("egre_defunciones_48h")) * 1000.0)
+                    / total_egresos_48h,
+                    2,
+                )
+                if total_egresos_48h > 0
+                else 0.0
+            ),
+        }
+
+    # ==========================================================
+    # KPIS Y TABLAS OPERATIVAS
+    # ==========================================================
     rows_e = []
 
     if quiere_kpis:
-
         where_e = "WHERE 1=1"
         params_e = []
 
@@ -772,29 +1072,22 @@ def indicadores():
             where_e += " AND c.tipologia = %s"
             params_e.append(tipologia)
 
-        # ======================================================
-        # QUERY PRINCIPAL
-        # ======================================================
-
         query_e = f"""
         SELECT 
             b.anio,
             {select_mes}
             {select_unidad}
 
-            -- EGRESOS Y NACIMIENTOS (TABLA PRINCIPAL)
             SUM(IFNULL(e.total_egresos, 0)) AS total_egresos,        
             SUM(IFNULL(e.defunciones, 0)) AS egre_defunciones,
             SUM(IFNULL(e.defunciones_48h, 0)) AS egre_defunciones_48h,
 
-            -- DEFUNCIONES 48H POR SERVICIO
             SUM(IFNULL(e.def_48h_med_interna, 0)) AS def_48h_med_interna,
             SUM(IFNULL(e.def_48h_cirugia, 0)) AS def_48h_cirugia,
             SUM(IFNULL(e.def_48h_ginecobstetricia, 0)) AS def_48h_ginecobstetricia,
             SUM(IFNULL(e.def_48h_pediatria, 0)) AS def_48h_pediatria,
             SUM(IFNULL(e.def_48h_otros, 0)) AS def_48h_otros,
 
-            -- DEFUNCIONES TOTALES POR SERVICIO
             SUM(IFNULL(e.defunciones_med_interna, 0)) AS defunciones_med_interna,
             SUM(IFNULL(e.defunciones_cirugia, 0)) AS defunciones_cirugia,
             SUM(IFNULL(e.defunciones_ginecobstetricia, 0)) AS defunciones_ginecobstetricia,
@@ -821,7 +1114,6 @@ def indicadores():
             SUM(IFNULL(e.ginecobstetricia, 0)) AS egre_gineco,
             SUM(IFNULL(e.otros, 0)) AS egre_otros,
 
-            -- EGRESOS >48H POR SERVICIO
             SUM(IFNULL(e.egresos_med_interna_48h, 0)) AS egre_med_int_48h,
             SUM(IFNULL(e.egresos_cirugia_48h, 0)) AS egre_cirugia_48h,
             SUM(IFNULL(e.egresos_pediatria_48h, 0)) AS egre_pediatria_48h,
@@ -829,14 +1121,12 @@ def indicadores():
             SUM(IFNULL(e.egresos_otros_48h, 0)) AS egre_otros_48h,
             SUM(IFNULL(e.egresos_48h, 0)) AS total_egresos_48h,
 
-            -- DETALLE ABORTOS
             SUM(IFNULL(ab.abortos_lui, 0)) AS abortos_lui,
             SUM(IFNULL(ab.abortos_ameu, 0)) AS abortos_ameu,
             SUM(IFNULL(ab.abortos_medicado, 0)) AS abortos_medicado,
             SUM(IFNULL(ab.abortos_no_especificado, 0)) AS abortos_no_especificado,
             SUM(IFNULL(ab.abortos_total, 0)) AS abortos_total,
 
-            -- SIS (SERVICIOS DE SALUD)
             SUM(IFNULL(sis.dias_p, 0)) AS dias_p,
             SUM(IFNULL(sis.consultas, 0)) AS consultas,
             SUM(IFNULL(sis.especialidad, 0)) AS especialidad,
@@ -856,7 +1146,6 @@ def indicadores():
             SUM(IFNULL(sis.pediatria, 0)) AS dias_p_pediatria,
             SUM(IFNULL(sis.otros, 0)) AS dias_p_otros,
 
-            -- URGENCIAS
             SUM(IFNULL(urg.total_u, 0)) AS urgencias,
             SUM(IFNULL(urg.calificada, 0)) AS calificada,
             SUM(IFNULL(urg.no_calificada, 0)) AS no_calificada,
@@ -865,7 +1154,6 @@ def indicadores():
             SUM(IFNULL(urg.pediatrica, 0)) AS pediatrica,
             SUM(IFNULL(urg.ginecobstetricia, 0)) AS ginecobstetricia,
 
-            -- PROCEDIMIENTOS DENTRO DE QUIRÓFANO
             SUM(IFNULL(p.med_int_dentro, 0)) AS med_int_dentro,
             SUM(IFNULL(p.cirugia_dentro, 0)) AS cirugia_dentro,
             SUM(IFNULL(p.gineco_dentro, 0)) AS gineco_dentro,
@@ -873,7 +1161,6 @@ def indicadores():
             SUM(IFNULL(p.otros_dentro, 0)) AS otros_dentro,
             SUM(IFNULL(p.total_proced_dentro, 0)) AS total_proced_dentro,
 
-            -- PROCEDIMIENTOS FUERA DE QUIRÓFANO
             SUM(IFNULL(p.med_int_fuera, 0)) AS med_int_fuera,
             SUM(IFNULL(p.cirugia_fuera, 0)) AS cirugia_fuera,
             SUM(IFNULL(p.gineco_fuera, 0)) AS gineco_fuera,
@@ -881,7 +1168,6 @@ def indicadores():
             SUM(IFNULL(p.otros_fuera, 0)) AS otros_fuera,
             SUM(IFNULL(p.total_proced_fuera, 0)) AS total_proced_fuera,
 
-            -- TOTAL PROCEDIMIENTOS
             SUM(IFNULL(p.total_proced_med_int, 0)) AS total_proced_med_int,
             SUM(IFNULL(p.total_proced_cirugia, 0)) AS total_proced_cirugia,
             SUM(IFNULL(p.total_proced_gineco, 0)) AS total_proced_gineco,
@@ -889,11 +1175,9 @@ def indicadores():
             SUM(IFNULL(p.total_proced_otros, 0)) AS total_proced_otros,
             SUM(IFNULL(p.total_proced, 0)) AS total_proced,
 
-            -- ADOLESCENTES
             SUM(IFNULL(e.adolescente_apeo, 0)) AS adolescente_apeo,
             SUM(IFNULL(e.eventos_obstetricos_adolescentes, 0)) AS eventos_obstetricos_adolescentes,
 
-            -- RECURSOS FISICOS (KPIs Y SINERHIAS)
             SUM(IFNULL(p.total_proced_dentro, 0)) AS cirugias,
             SUM(IFNULL(sin.camas_total, 0)) AS sinerhias,
             {agg_camas}(IFNULL(sin.camas_total, 0)) AS camas_total,
@@ -904,7 +1188,6 @@ def indicadores():
             {agg_camas}(IFNULL(sin.camas_pediatria, 0)) AS camas_pediatria,
             {agg_camas}(IFNULL(sin.camas_otros, 0)) AS camas_otros,
 
-            -- DÍAS CAMA
             SUM(IFNULL(sin.camas_total, 0) * 30) AS dias_cama_total,
             SUM(IFNULL(sin.camas_med_int, 0) * 30) AS dias_cama_med,
             SUM(IFNULL(sin.camas_cirugia, 0) * 30) AS dias_cama_cir,
@@ -912,7 +1195,6 @@ def indicadores():
             SUM(IFNULL(sin.camas_pediatria, 0) * 30) AS dias_cama_ped,
             SUM(IFNULL(sin.camas_otros, 0) * 30) AS dias_cama_otros,
 
-            -- CAMAS NO CENSABLES
             {agg_camas}(IFNULL(cnc.hab_urgencias, 0)) AS hab_urgencias,
             {agg_camas}(IFNULL(cnc.hab_observacion, 0)) AS hab_observacion,
             {agg_camas}(IFNULL(cnc.hab_cuid_int, 0)) AS hab_cuid_int,
@@ -926,7 +1208,6 @@ def indicadores():
             {agg_camas}(IFNULL(cnc.hab_otras_areas, 0)) AS hab_otras_areas,
             MAX(IFNULL(cnc.total_no_censables, 0)) AS total_no_censables,
 
-            -- EQUIPO MÉDICO
             {agg_camas}(IFNULL(em.arco_c_analogo, 0)) AS arco_c_analogo,
             {agg_camas}(IFNULL(em.arco_c_digital, 0)) AS arco_c_digital,
             {agg_camas}(IFNULL(em.bascula_estadimetro, 0)) AS bascula_estadimetro,
@@ -1158,270 +1439,20 @@ def indicadores():
         try:
             cur.execute(query_e, params_e)
             rows_e = cur.fetchall()
-           
         except Exception as err:
             import traceback
+
             traceback.print_exc()
-            return jsonify({"error": str(err), "detalles": "Fallo al ejecutar la consulta en MySQL"}), 500
+            return (
+                jsonify(
+                    {
+                        "error": str(err),
+                        "detalles": "Fallo al ejecutar la consulta en MySQL",
+                    }
+                ),
+                500,
+            )
 
-        #PARTE 4
-        # ==========================================================
-        # CAMPOS EQUIPO MEDICO
-        # ==========================================================
-
-        cols_equipo_medico = [
-            "arco_c_analogo",
-            "arco_c_digital",
-            "bascula_estadimetro",
-            "bascula_bebe",
-            "camilla_radiotransp",
-            "cardiotocografo",
-            "carro_rojo_reanim",
-            "cuna_calor_rad",
-            "cuna_calor_rad_foto",
-            "defibrilador_monit",
-            "ecocardiografo",
-            "electrocardiografo",
-            "estuche_diag",
-            "incubadora_fototer",
-            "incubadora_trasl",
-            "incubadora_cuidados",
-            "lampara_quirurgica_doble",
-            "lampara_quir_port",
-            "lampara_quir_senc",
-            "mesa_quir_obs",
-            "mesa_exploracion",
-            "mesa_quir_gral",
-            "microscopio_rutina",
-            "monitor_radiacion",
-            "monitor_signos_vit_avanz",
-            "monitor_signos_neo",
-            "monitor_signos_bas",
-            "monitor_traslado",
-            "monitor_signos_int",
-            "monitor_signos_vit_neona",
-            "monitor_anestesia",
-            "negatoscopio",
-            "refrige_lab",
-            "sierra_yesos",
-            "ultrasonido_diag",
-            "unidad_anestesia_bas",
-            "ultrasonido_terap",
-            "unidad_dental",
-            "unidad_rx_analogo",
-            "unidad_rx_dental",
-            "unidad_rx_digital",
-            "unidad_rx_port_ana",
-            "unidad_rx_port_dig",
-            "fluoroscopio_dig",
-            "fluoroscopio_dig_analog",
-            "mastografo_digital",
-            "mastografo_estereo",
-            "mastografo_estereo_tomosin",
-            "microscopio_cirugia",
-            "resonancia_mag",
-            "tomografo_128",
-            "tomografo_16",
-            "tomografo_32",
-            "tomografo_64",
-        ]
-
-        indicadores_max = {
-            "camas_cirugia",
-            "camas_gineco",
-            "camas_med_int",
-            "camas_otros",
-            "camas_pediatria",
-            "camas_total",
-            "quirofanos",
-            "hab_cirug_amb",
-            "hab_cuid_int",
-            "hab_lab_parto",
-            "hab_observacion",
-            "hab_otras_areas",
-            "hab_quemados",
-            "hab_recup_pp",
-            "hab_recup_pq",
-            "hab_uci_adulto",
-            "hab_uci_ped",
-            "hab_urgencias",
-            }
-    
-        # ==========================================================
-        # FUNCIONES ROBUSTAS (SIN KEYERROR)
-        # ==========================================================
-        def parse_float(val):
-            """Convierte a float previniendo None, NaN y tipos inválidos"""
-            if val is None:
-                return 0.0
-            try:
-                f_val = float(val)
-                return 0.0 if math.isnan(f_val) else f_val
-            except (ValueError, TypeError):
-                return 0.0
-
-        def calcular_ocupacion(dias_paciente, camas_servicio, dias_periodo):
-            """
-            Calcula el porcentaje de ocupación basado en:
-            (Días Paciente / (Camas Censables * Días del Periodo)) * 100
-            """
-            dp = parse_float(dias_paciente)
-            camas = parse_float(camas_servicio)
-            dias = parse_float(dias_periodo)
-            
-            # Días cama disponibles en el periodo real
-            dias_cama_disponibles = camas * dias
-            
-            return round((dp / dias_cama_disponibles) * 100.0, 2) if dias_cama_disponibles > 0 else 0.0
-
-        def obtener_dias_mes(anio, mes):
-            """Devuelve los días exactos de un mes/año determinado (ej. febrero 28/29 días)"""
-            try:
-                return float(calendar.monthrange(int(anio), int(mes))[1])
-            except Exception:
-                return 30.0
-
-        def calcular_kpis(data, dias=None, anio=None, mes=None):
-            # 🔑 1. Determinar los días exactos del periodo
-            if anio and mes:
-                dias_val = obtener_dias_mes(anio, mes)
-            elif dias and parse_float(dias) > 0:
-                dias_val = parse_float(dias)
-            else:
-                dias_val = 30.0  # Fallback si no hay mes/año ni días definidos
-
-            # Variables base general
-            egresos = parse_float(data.get("total_egresos"))
-            camas = parse_float(data.get("camas_total") or data.get("camas"))
-            quirofanos = parse_float(data.get("quirofanos"))
-            
-            nacimientos = parse_float(data.get("total_nacimientos") or data.get("nacimientos"))
-            abortos = parse_float(data.get("abortos"))
-            eventos = parse_float(data.get("eventos_obstetricos")) or (nacimientos + abortos)
-
-            adolescente_apeo = parse_float(data.get("adolescente_apeo"))
-            eventos_obstetricos_adolescentes = parse_float(data.get("eventos_obstetricos_adolescentes"))
-
-            # Días de estancia por servicio
-            dias_est_med = parse_float(data.get("dias_est_med") or data.get("dias_estancia_med_interna"))
-            dias_est_cir = parse_float(data.get("dias_est_cir") or data.get("dias_estancia_cirugia"))
-            dias_est_ped = parse_float(data.get("dias_est_ped") or data.get("dias_estancia_pediatria"))
-            dias_est_gin = parse_float(data.get("dias_est_gin") or data.get("dias_estancia_ginecobstetricia"))
-            dias_est_otr = parse_float(data.get("dias_est_otros") or data.get("dias_estancia_otros"))
-
-            # Egresos por servicio
-            egresos_med = parse_float(data.get("egre_med_interna") or data.get("med_interna"))
-            egresos_cir = parse_float(data.get("egre_cirugia") or data.get("cirugia"))
-            egresos_ped = parse_float(data.get("egre_pediatria") or data.get("pediatria"))
-            egresos_gin = parse_float(data.get("egre_gineco") or data.get("ginecobstetricia"))
-            egresos_otr = parse_float(data.get("egre_otros") or data.get("otros"))
-
-            # Promedios de Estancia
-            v_med = round(dias_est_med / egresos_med, 2) if egresos_med > 0 else 0.0
-            v_cir = round(dias_est_cir / egresos_cir, 2) if egresos_cir > 0 else 0.0
-            v_ped = round(dias_est_ped / egresos_ped, 2) if egresos_ped > 0 else 0.0
-            v_gin = round(dias_est_gin / egresos_gin, 2) if egresos_gin > 0 else 0.0
-            v_otr = round(dias_est_otr / egresos_otr, 2) if egresos_otr > 0 else 0.0
-
-            urgencias_tot = parse_float(data.get("urgencias") or data.get("total_u"))
-
-            # 🔑 2. Camas censables por servicio (si no vienen individualizadas, se usa dias_cama_X / 30)
-            camas_med = parse_float(data.get("camas_med")) or (parse_float(data.get("dias_cama_med")) / 30.0)
-            camas_cir = parse_float(data.get("camas_cir")) or (parse_float(data.get("dias_cama_cir")) / 30.0)
-            camas_ped = parse_float(data.get("camas_ped")) or (parse_float(data.get("dias_cama_ped")) / 30.0)
-            camas_gin = parse_float(data.get("camas_gin")) or (parse_float(data.get("dias_cama_gin")) / 30.0)
-            camas_otr = parse_float(data.get("camas_otros")) or (parse_float(data.get("dias_cama_otros")) / 30.0)
-
-            return {
-                # KPIs Operativos (Productividad Diaria)
-                "consultas_por_dia": round(parse_float(data.get("consultas")) / dias_val, 2),
-                "especialidad_por_dia": round(parse_float(data.get("especialidad")) / dias_val, 2),
-                "urgencias_por_dia": round(urgencias_tot / dias_val, 2),
-                "porcentaje_calificada": round((parse_float(data.get("calificada")) / urgencias_tot) * 100.0, 2) if urgencias_tot > 0 else 0.0,
-                "nacimientos_por_dia": round(nacimientos / dias_val, 2),
-                "porcentaje_cesareas": round((parse_float(data.get("nac_cesarea")) / nacimientos) * 100.0, 2) if nacimientos > 0 else 0.0,
-                "prom_inter_diarias_qx": round(parse_float(data.get("total_proced_dentro")) / (quirofanos * dias_val), 2) if (quirofanos > 0 and dias_val > 0) else 0.0,
-                "porcentaje_apeo": round((parse_float(data.get("apeo") or data.get("total_apeo")) / eventos) * 100.0, 2) if eventos > 0 else 0.0,
-                "porcentaje_adolescente_apeo": round((adolescente_apeo * 100.0) / eventos_obstetricos_adolescentes, 2) if eventos_obstetricos_adolescentes > 0 else 0.0,
-
-                # 🔑 3. Ocupación Porcentual recalculada con los días reales del periodo (dias_val)
-                "porcentaje_ocupacion": calcular_ocupacion(data.get("dias_p"), camas, dias_val),
-                "porcentaje_ocupacion_med_interna": calcular_ocupacion(data.get("dias_p_med_int"), camas_med, dias_val),
-                "porcentaje_ocupacion_cirugia": calcular_ocupacion(data.get("dias_p_cirugia"), camas_cir, dias_val),
-                "porcentaje_ocupacion_pediatria": calcular_ocupacion(data.get("dias_p_pediatria"), camas_ped, dias_val),
-                "porcentaje_ocupacion_gineco": calcular_ocupacion(data.get("dias_p_gineco"), camas_gin, dias_val),
-                "porcentaje_ocupacion_otros": calcular_ocupacion(data.get("dias_p_otros"), camas_otr, dias_val),
-
-                # Estancias Promedio
-                "prom_dias_estancia": round(parse_float(data.get("dias_estancia")) / egresos, 2) if egresos > 0 else 0.0,
-                "prom_dias_estancia_med_interna": v_med,
-                "prom_dias_estancia_cirugia": v_cir,
-                "prom_dias_estancia_pediatria": v_ped,
-                "prom_dias_estancia_gineco": v_gin,
-                "prom_dias_estancia_otros": v_otr,
-
-                # Rotación e Intervalo de Sustitución
-                "indice_rotacion": round(egresos / camas, 2) if camas > 0 else 0.0,
-                "interv_sustitucion": round((((camas * dias_val) - parse_float(data.get("dias_p"))) / egresos), 2) if egresos > 0 else 0.0,
-
-                # Mortalidad
-                "mortalidad_cruda": round((parse_float(data.get("egre_defunciones")) * 1000.0) / egresos, 2) if egresos > 0 else 0.0,
-                "mortalidad_ajustada": round((parse_float(data.get("egre_defunciones_48h")) * 1000.0) / parse_float(data.get("total_egresos_48h")), 2) if parse_float(data.get("total_egresos_48h")) > 0 else 0.0,
-            }
-        
-        #PARTE 5
-        # ==========================================================
-        # RECORRER ROWS
-        # ==========================================================  
-        DEPENDENCIAS_KPIS = {
-            # --- PRODUCTIVIDAD DIARIA ---
-            "consultas_por_dia": ["consultas"],
-            "especialidad_por_dia": ["especialidad"],
-            "urgencias_por_dia": ["urgencias", "total_u"],
-            "nacimientos_por_dia": ["total_nacimientos", "nacimientos"],
-    
-            # --- APEO Y SALUD MATERNA ---
-            "porcentaje_apeo": ["apeo", "total_apeo", "eventos_obstetricos", "total_nacimientos", "nacimientos", "abortos"],
-            "porcentaje_adolescente_apeo": ["adolescente_apeo", "eventos_obstetricos_adolescentes"],
-            "porcentaje_cesareas": ["nac_cesarea", "total_nacimientos", "nacimientos"],
-    
-            # --- MORTALIDAD ---
-            "mortalidad_cruda": ["egre_defunciones", "defunciones", "total_egresos"],
-            "mortalidad_ajustada": ["egre_defunciones_48h", "defunciones_48h", "total_egresos_48h", "egresos_48h"],
-    
-            # --- OCUPACIÓN ---
-            "porcentaje_ocupacion": ["dias_p", "dias_cama_total"],
-            "porcentaje_ocupacion_med_interna": ["dias_p_med_int", "dias_cama_med"],
-            "porcentaje_ocupacion_cirugia": ["dias_p_cirugia", "dias_cama_cir"],
-            "porcentaje_ocupacion_pediatria": ["dias_p_pediatria", "dias_cama_ped"],
-            "porcentaje_ocupacion_gineco": ["dias_p_gineco", "dias_cama_gin"],
-            "porcentaje_ocupacion_otros": ["dias_p_otros", "dias_cama_otros"],
-    
-            # --- ESTANCIA Y ROTACIÓN ---
-            "prom_dias_estancia": ["dias_estancia", "dias_estancia_sum", "total_egresos"],
-            "prom_dias_estancia_med_interna": ["dias_est_med", "dias_estancia_med_interna", "egre_med_interna", "med_interna"],
-            "prom_dias_estancia_cirugia": ["dias_est_cir", "dias_estancia_cirugia", "egre_cirugia", "cirugia"],
-            "prom_dias_estancia_pediatria": ["dias_est_ped", "dias_estancia_pediatria", "egre_pediatria", "pediatria"],
-            "prom_dias_estancia_gineco": ["dias_est_gin", "dias_estancia_ginecobstetricia", "egre_gineco", "ginecobstetricia"],
-            "prom_dias_estancia_otros": ["dias_est_otros", "dias_estancia_otros", "egre_otros", "otros"],
-            "indice_rotacion": ["total_egresos", "camas_total", "egresos"],
-            "interv_sustitucion": ["camas_total", "dias_p", "total_egresos"],
-    
-            # --- URGENCIAS Y QUIRÓFANO ---
-            "porcentaje_calificada": ["calificada", "urgencias", "total_u"],
-            "prom_inter_diarias_qx": ["total_proced_dentro", "cirugias", "quirofanos"]
-        }
-
-        indicadores_solicitados_raw = request.args.getlist("indicadores[]") or request.args.getlist("indicadores")
-        indicadores_solicitados_set = {str(i).lower().strip() for i in indicadores_solicitados_raw}
-
-        # 🔑 DETECTAR INSUMOS DEPENDIENTES DE FORMA LIMPIA
-        insumos_necesarios = set()
-        for ind_req in indicadores_solicitados_set:
-            if ind_req in DEPENDENCIAS_KPIS:
-                insumos_necesarios.update({str(dep).lower().strip() for dep in DEPENDENCIAS_KPIS[ind_req]})
-
-        # 🟢 FIX 1: PROCESAR BUCLE DE ROWS_E UNA SOLA VEZ (ELIMINADO BUCLE DUPLICADO)
         for r in rows_e:
             anio = int(r["anio"])
             mes = int(r["mes"]) if r.get("mes") is not None else 13
@@ -1438,13 +1469,13 @@ def indicadores():
             else:
                 dias = (
                     sum(calendar.monthrange(anio, m)[1] for m in meses_validos)
-                    if meses_validos else 365
+                    if meses_validos
+                    else 365
                 )
 
-            kpis = calcular_kpis(base, dias)
+            kpis = calcular_kpis(base, dias, anio=anio, mes=mes if mes != 13 else None)
             dataset = {**base, **kpis}
 
-            # 🟢 FIX: PERMITIR QUE SINERHIAS Y SUS KPIS ENTREN A LA DESCARGA
             for indicador, valor in dataset.items():
                 indicador_norm = str(indicador).lower().strip()
 
@@ -1452,39 +1483,42 @@ def indicadores():
                     es_descarga_masiva
                     or indicador_norm in indicadores_solicitados_set
                     or indicador_norm in insumos_necesarios
-                    or indicador_norm in RECURSOS_FISICOS
-                    or indicador_norm == "indice_rotacion"
                 )
 
                 if es_indicador_permitido:
-                    data_acumulada.append({
-                        "anio": anio,
-                        "mes": mes,
-                        "clues": clues_val,
-                        "nombre_unidad": unidad,
-                        "tipologia": r.get("tipologia", "TODAS"),
-                        "indicador": indicador_norm,
-                        "valor": round(parse_float(valor), 2),
-                    })
+                    data_acumulada.append(
+                        {
+                            "anio": anio,
+                            "mes": mes,
+                            "clues": clues_val,
+                            "nombre_unidad": unidad,
+                            "tipologia": r.get("tipologia", "TODAS"),
+                            "indicador": indicador_norm,
+                            "valor": round(parse_float(valor), 2),
+                        }
+                    )
 
-    # ======================================================
+    # ==========================================================
     # PROCESAMIENTO VISTA UNIFICADA (VW_INDICADORES_UNIFICADOS)
-    # ======================================================
-    indicadores_ya_calculados = {field.lower() for field in SUM_FIELDS + list(indicadores_max)}
+    # ==========================================================
     grupos = request.args.getlist("grupos[]") or request.args.getlist("grupos")
+    grupos_upper = [str(g).upper().strip() for g in grupos if str(g).strip()]
 
-    es_consulta_grupo = (
-        not unidades 
-        or "TODAS" in [g.upper() for g in grupos] 
-        or any("GRUPO_" in g.upper() for g in grupos)
+    # Solo tratar como consulta abierta a todos los grupos cuando NO hay unidades específicas
+    es_consulta_grupo = (not unidades) and (
+        "TODAS" in grupos_upper or any("GRUPO_" in g for g in grupos_upper)
     )
 
-    quiere_vistas = bool(unidades) or bool(grupos) or es_consulta_grupo or bool(insumos_necesarios)
+    quiere_vistas = (
+        bool(unidades)
+        or bool(grupos_upper)
+        or es_consulta_grupo
+        or bool(insumos_necesarios)
+    )
 
     if quiere_vistas:
         params_v = []
 
-        # 🟢 FIX 2: MANTENER CLUES Y UNIDADES REALES PARA PERMITIR SEGMENTACIÓN MULTIGRUPO
         query_v = """
         SELECT
             v.mes,
@@ -1499,36 +1533,45 @@ def indicadores():
         WHERE 1=1
         """
 
-        if unidades and not es_consulta_grupo:
+        if unidades:
             query_v += " AND v.clues IN ({})".format(",".join(["%s"] * len(unidades)))
             params_v.extend(unidades)
+        elif tipologia != "TODAS":
+            query_v += " AND COALESCE(c.tipologia, 'TODAS') = %s"
+            params_v.append(tipologia)
 
         if anios:
             query_v += " AND v.anio IN ({})".format(",".join(["%s"] * len(anios)))
             params_v.extend(anios)
 
         if not es_descarga_masiva:
-            indicadores_a_buscar = list(indicadores_solicitados_set.union(insumos_necesarios))
+            indicadores_a_buscar = sorted(
+                indicadores_solicitados_set.union(insumos_necesarios)
+            )
             if indicadores_a_buscar:
                 query_v += " AND LOWER(v.indicador) IN ({})".format(
                     ",".join(["%s"] * len(indicadores_a_buscar))
                 )
                 params_v.extend(indicadores_a_buscar)
 
-        query_v += " GROUP BY v.mes, v.indicador, v.anio, v.clues, COALESCE(c.nombre_unidad, v.nombre_unidad), COALESCE(c.tipologia, 'TODAS')"
+        query_v += (
+            " GROUP BY v.mes, v.indicador, v.anio, v.clues, "
+            "COALESCE(c.nombre_unidad, v.nombre_unidad), COALESCE(c.tipologia, 'TODAS')"
+        )
 
         cur.execute(query_v, params_v)
         rows_v = cur.fetchall()
 
-        # ======================================================
-        # FILTRADO DE MESES Y GENERACIÓN DE VISTA CACHE
-        # ======================================================
         meses_con_produccion_real = sorted(
-            list({
-                int(r["mes"]) 
-                for r in rows_e 
-                if r.get("mes") is not None and str(r.get("mes")).isdigit() and int(r.get("mes")) in range(1, 13)
-            })
+            list(
+                {
+                    int(r["mes"])
+                    for r in rows_e
+                    if r.get("mes") is not None
+                    and str(r.get("mes")).isdigit()
+                    and int(r.get("mes")) in range(1, 13)
+                }
+            )
         )
 
         if meses and 13 not in meses:
@@ -1545,9 +1588,12 @@ def indicadores():
         for row in rows_v:
             anio_row = int(row["anio"])
             mes_raw = row.get("mes")
-            mes = int(mes_raw) if (mes_raw is not None and str(mes_raw).isdigit()) else 13
+            mes = (
+                int(mes_raw)
+                if (mes_raw is not None and str(mes_raw).isdigit())
+                else 13
+            )
 
-            # Solo se trata como consolidado anual si el registro viene con mes 13
             es_consolidado_anual = mes == 13
 
             if not es_anual and not es_descarga_masiva and not es_consolidado_anual:
@@ -1560,24 +1606,25 @@ def indicadores():
             tipologia_row = row.get("tipologia", "TODAS")
             valor = parse_float(row["valor"])
 
-            # Descarga mensual normal: mantiene el comportamiento directo por mes
             if not es_anual and not es_descarga_masiva and not es_consolidado_anual:
-                data_acumulada.append({
-                    "anio": anio_row,
-                    "mes": mes,
-                    "clues": clues_row,
-                    "nombre_unidad": unidad_row,
-                    "tipologia": tipologia_row,
-                    "indicador": indicador,
-                    "valor": round(valor, 2),
-                })
+                data_acumulada.append(
+                    {
+                        "anio": anio_row,
+                        "mes": mes,
+                        "clues": clues_row,
+                        "nombre_unidad": unidad_row,
+                        "tipologia": tipologia_row,
+                        "indicador": indicador,
+                        "valor": round(valor, 2),
+                    }
+                )
                 continue
 
             key = (anio_row, clues_row, unidad_row, tipologia_row, indicador)
             es_recurso = (
                 indicador in indicadores_max
-                or indicador in cols_equipo_medico
-                or indicador in cols_no_censables
+                or indicador in INDICADORES_EQUIPO_MEDICO
+                or indicador in COLS_NO_CENSABLES
             )
 
             if es_recurso:
@@ -1589,7 +1636,6 @@ def indicadores():
             else:
                 vista_mensual[key] += valor
 
-        # INYECCIÓN DE VISTA CACHE A DATA_ACUMULADA
         if es_anual or es_descarga_masiva or vista_anual_13:
             todas_las_claves = (
                 set(vista_mensual.keys())
@@ -1598,7 +1644,7 @@ def indicadores():
             )
 
             for key in todas_las_claves:
-                anio, clues, unidad, tipologia, indicador = key
+                anio, clues, unidad, tipologia_item, indicador = key
 
                 if key in vista_max_recurso:
                     valor_final = vista_max_recurso[key]
@@ -1607,24 +1653,26 @@ def indicadores():
                 else:
                     valor_final = vista_anual_13[key]
 
-                data_acumulada.append({
-                    "anio": anio,
-                    "mes": 13,
-                    "clues": clues,
-                    "nombre_unidad": unidad,
-                    "tipologia": tipologia,
-                    "indicador": indicador,
-                    "valor": round(valor_final, 2),
-                })
+                data_acumulada.append(
+                    {
+                        "anio": anio,
+                        "mes": 13,
+                        "clues": clues,
+                        "nombre_unidad": unidad,
+                        "tipologia": tipologia_item,
+                        "indicador": indicador,
+                        "valor": round(valor_final, 2),
+                    }
+                )
 
     # ==========================================================
-    # PROCESAMIENTO DE TABLAS ESTÁTICAS (CAMAS NO CENSABLES Y EQUIPO)
+    # PROCESAMIENTO DE TABLAS ESTÁTICAS
     # ==========================================================
     if callable(globals().get("procesar_tabla_estatica")):
         procesar_tabla_estatica(
             tabla="camas_no_censables",
             alias="n",
-            columnas=cols_no_censables,
+            columnas=COLS_NO_CENSABLES,
             indicadores_solicitados=indicadores_solicitados,
             es_descarga_masiva=es_descarga_masiva,
             unidades=unidades,
@@ -1649,32 +1697,34 @@ def indicadores():
             data_acumulada=data_acumulada,
         )
 
-
-
     # ==========================================================
-    # TOTAL GENERAL Y FILTRADO SEGÚN MODO DE AGRUPACIÓN (MULTIGRUPO Y GRAFICACIÓN)
+    # TOTAL GENERAL Y FILTRADO SEGÚN MODO DE AGRUPACIÓN
     # ==========================================================
-    es_peticion_descarga = request.args.get("descarga") == "true" or es_descarga_masiva
+    es_peticion_descarga = (
+        request.args.get("descarga") == "true" or es_descarga_masiva
+    )
 
     if modo_agrupacion == "acumulado":
-        grupos_solicitados = request.args.getlist("grupos[]") or request.args.getlist("grupos")
-        
+        grupos_solicitados = (
+            request.args.getlist("grupos[]") or request.args.getlist("grupos")
+        )
+
         etiquetas_grupos = {
             "TODAS": "TODAS LAS UNIDADES (42)",
             "HG": "Hospitales Generales (HG)",
             "HC": "Hospitales Comunitarios (HC)",
-            "HE": "Hospitales de Especialidad (HE)"
+            "HE": "Hospitales de Especialidad (HE)",
         }
 
-        # 1. Base limpia con registros de unidades individuales
         data_base_unidades = [
-            r for r in data_acumulada 
-            if r.get("clues") != "TOTAL" 
+            r
+            for r in data_acumulada
+            if r.get("clues") != "TOTAL"
             and r.get("nombre_unidad") not in ["TOTAL GENERAL", "TOTAL GRUPO"]
             and not str(r.get("clues", "")).startswith("GRUPO_")
         ]
 
-        # 🟢 CASO 1: DESCARGA A EXCEL
+        # CASO 1: DESCARGA A EXCEL
         if es_peticion_descarga:
             if data_base_unidades:
                 totales_globales = generar_total_general(
@@ -1684,32 +1734,42 @@ def indicadores():
                     MAX_FIELDS=MAX_FIELDS,
                     indicadores_max=indicadores_max,
                     calcular_kpis=calcular_kpis,
-                    es_descarga_masiva=True,
+                    es_descarga_masiva=es_descarga_masiva,
                     indicadores_solicitados=indicadores_solicitados,
                 )
                 for t in totales_globales:
                     t["nombre_unidad"] = "TOTAL GRUPO"
                     t["clues"] = "TOTAL"
-                
+
                 data_acumulada.extend(totales_globales)
 
-        # 🟢 CASO 2: GRAFICACIÓN EN PANTALLA (RESPETA HG, HE, HC Y TODAS)
+        # CASO 2: GRAFICACIÓN EN PANTALLA
         else:
             data_multigrupo = []
-            
-            # Si no se envía parámetro explícito de grupos, tomar por defecto 'TODAS'
-            grupos_a_procesar = grupos_solicitados if grupos_solicitados else ["TODAS"]
+            grupos_a_procesar = (
+                grupos_solicitados if grupos_solicitados else ["TODAS"]
+            )
 
             for id_grupo in grupos_a_procesar:
                 id_grupo_upper = str(id_grupo).upper().strip()
-                clues_grupo = set(request.args.getlist(f"grupo_{id_grupo_upper}_clues[]"))
+                clues_grupo = set(
+                    request.args.getlist(f"grupo_{id_grupo_upper}_clues[]")
+                )
 
                 if clues_grupo:
-                    data_subgrupo = [r for r in data_base_unidades if r.get("clues") in clues_grupo]
+                    data_subgrupo = [
+                        r
+                        for r in data_base_unidades
+                        if r.get("clues") in clues_grupo
+                    ]
                 elif id_grupo_upper == "TODAS":
                     data_subgrupo = list(data_base_unidades)
                 else:
-                    data_subgrupo = [r for r in data_base_unidades if str(r.get("tipologia")).upper() == id_grupo_upper]
+                    data_subgrupo = [
+                        r
+                        for r in data_base_unidades
+                        if str(r.get("tipologia")).upper() == id_grupo_upper
+                    ]
 
                 if data_subgrupo:
                     totales_subgrupo = generar_total_general(
@@ -1719,11 +1779,13 @@ def indicadores():
                         MAX_FIELDS=MAX_FIELDS,
                         indicadores_max=indicadores_max,
                         calcular_kpis=calcular_kpis,
-                        es_descarga_masiva=False,
+                        es_descarga_masiva=es_descarga_masiva,
                         indicadores_solicitados=indicadores_solicitados,
                     )
-                    
-                    nombre_etiqueta = etiquetas_grupos.get(id_grupo_upper, f"GRUPO {id_grupo_upper}")
+
+                    nombre_etiqueta = etiquetas_grupos.get(
+                        id_grupo_upper, f"GRUPO {id_grupo_upper}"
+                    )
                     for t in totales_subgrupo:
                         t["nombre_unidad"] = nombre_etiqueta
                         t["clues"] = f"GRUPO_{id_grupo_upper}"
@@ -1734,8 +1796,9 @@ def indicadores():
 
     elif len(unidades) > 1 and es_peticion_descarga:
         data_base_unidades = [
-            r for r in data_acumulada 
-            if r.get("clues") != "TOTAL" 
+            r
+            for r in data_acumulada
+            if r.get("clues") != "TOTAL"
             and r.get("nombre_unidad") not in ["TOTAL GENERAL", "TOTAL GRUPO"]
             and not str(r.get("clues", "")).startswith("GRUPO_")
         ]
@@ -1748,7 +1811,7 @@ def indicadores():
                 MAX_FIELDS=MAX_FIELDS,
                 indicadores_max=indicadores_max,
                 calcular_kpis=calcular_kpis,
-                es_descarga_masiva=True,
+                es_descarga_masiva=es_descarga_masiva,
                 indicadores_solicitados=indicadores_solicitados,
             )
             if totales:
@@ -1757,25 +1820,32 @@ def indicadores():
                     t["clues"] = "TOTAL"
                 data_acumulada.extend(totales)
 
-    # ==========================================================
-    # CIERRE DE CURSOR Y ORDENAMIENTO DE RESPUESTA JSON
-    # ==========================================================
     try:
         cur.close()
     except Exception:
         pass
 
+    # Filtrado final estricto si el usuario seleccionó indicadores específicos
+    if indicadores_solicitados_set:
+        data_acumulada = [
+            item
+            for item in data_acumulada
+            if str(item.get("indicador", "")).lower().strip()
+            in indicadores_solicitados_set
+        ]
+
     data_acumulada.sort(
         key=lambda x: (
             int(x.get("anio") or 0),
             str(x.get("nombre_unidad") or ""),
-            int(x.get("mes")) if (x.get("mes") is not None and str(x.get("mes")).isdigit()) else 13,
+            int(x.get("mes"))
+            if (x.get("mes") is not None and str(x.get("mes")).isdigit())
+            else 13,
             str(x.get("indicador") or ""),
         )
     )
 
     return jsonify(data_acumulada)
-
 
 
 def procesar_tabla_estatica(
@@ -1794,12 +1864,11 @@ def procesar_tabla_estatica(
     columnas_norm = {c.lower().strip(): c for c in columnas}
 
     solicitados = [
-        columnas_norm[i.lower().strip()]
+        columnas_norm[str(i).lower().strip()]
         for i in indicadores_solicitados
-        if i.lower().strip() in columnas_norm
+        if str(i).lower().strip() in columnas_norm
     ]
 
-    # Si no es descarga masiva y el indicador solicitado no pertenece a esta tabla estática, salir rápido
     if not es_descarga_masiva and not solicitados:
         return
 
@@ -1850,13 +1919,10 @@ def procesar_tabla_estatica(
                 )
 
 
-
 @grafica.route("/api/unidades")
 @login_required
 def unidades():
     cur = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-    # Hacemos JOIN con el catálogo para traer el nombre real
-    # COALESCE asegura que si no hay nombre en el catálogo, use el de la vista
     cur.execute("""
         SELECT DISTINCT 
             v.clues, 
