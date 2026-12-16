@@ -128,7 +128,7 @@
 
       </div>
 
-      <!-- CUERPO DE LA GRÁFICA (Máximo aprovechamiento de espacio) -->
+     
       <!-- CUERPO DE LA GRÁFICA (Ajustado para laptops y pantallas dinámicas) -->
       <div class="card-body p-3">
         <div id="contenedorGraficas" class="chart-wrapper w-100">
@@ -2068,31 +2068,31 @@
       "microscopio_cirugia", "resonancia_mag", "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64"
     ];
 
-    // =========================
+   // =========================
     // UNIDADES
     // =========================
     let unidadesSeleccion = [];
 
-    if (typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0) {
+    // 1. Prioriza la unidad/unidades que ya están colocadas en el área de graficado
+    //    (reemplaza `pistasGrafica` o `unidadActiva` por el nombre real de tu variable en JS)
+    if (typeof pistasGrafica !== "undefined" && Array.isArray(pistasGrafica) && pistasGrafica.length > 0) {
+      unidadesSeleccion = [...pistasGrafica];
+    } else if (typeof unidadActiva !== "undefined" && unidadActiva) {
+      unidadesSeleccion = [unidadActiva];
+    } else if (typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0) {
       unidadesSeleccion = Array.from(unidadesSeleccionadas);
-    } else {
-      // Si hay un selector o variable de una sola unidad activa, úsala primero
-      const selectUnidad = document.getElementById("clues") || document.getElementById("unidad");
-      if (selectUnidad && selectUnidad.value && selectUnidad.value !== "TODAS") {
-        unidadesSeleccion = [selectUnidad.value];
-      } else if (typeof todasUnidades !== "undefined") {
-        unidadesSeleccion = todasUnidades.map((u) => u.clues || u.id || u);
-      }
+    } else if (typeof todasUnidades !== "undefined") {
+      unidadesSeleccion = todasUnidades.map((u) => u.clues || u.id || u);
     }
 
+    const cluesUnicos = new Set();
     unidadesSeleccion.forEach((u) => {
-      const val = typeof u === "object" ? u.clues || u.value || u.id : u;
-      if (val) params.append("clues[]", val);
-    });
-
-    console.log("UNIDADES PARA DESCARGA:", unidadesSeleccion, {
-      size: typeof unidadesSeleccionadas !== "undefined" ? unidadesSeleccionadas.size : "no existe",
-      totalUnidadesLen: typeof todasUnidades !== "undefined" ? todasUnidades.length : "no existe"
+      const rawVal = typeof u === "object" ? (u.clues || u.value || u.id) : u;
+      const val = rawVal ? String(rawVal).trim().toUpperCase() : "";
+      if (val && val !== "TODAS" && !cluesUnicos.has(val)) {
+        cluesUnicos.add(val);
+        params.append("clues[]", val);
+      }
     });
 
     // =========================
