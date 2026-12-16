@@ -759,17 +759,26 @@ def indicadores():
     # ==========================================================
     # PARÁMETROS
     # ==========================================================
-    unidades = (
+    print("ARGS RECIBIDOS:", request.args.to_dict(flat=False))
+
+    raw_unidades = (
         request.args.getlist("clues[]")
-        or request.args.getlist("unidades[]")
         or request.args.getlist("clues")
+        or request.args.getlist("unidades[]")
+        or request.args.getlist("unidades")
+        or request.args.getlist("unidad")
     )
 
     for key in request.args.keys():
         if key.startswith("grupo_") and key.endswith("_clues[]"):
-            unidades.extend(request.args.getlist(key))
+            raw_unidades.extend(request.args.getlist(key))
 
-    unidades = list(dict.fromkeys([str(u).strip() for u in unidades if str(u).strip()]))
+    unidades = []
+    for item in raw_unidades:
+        for parte in str(item).split(","):
+            limpio = parte.strip().upper()
+            if limpio and limpio not in unidades:
+                unidades.append(limpio)
 
     anios_raw = request.args.getlist("anios[]") or request.args.getlist("anios")
     meses_raw = request.args.getlist("meses[]") or request.args.getlist("meses")
