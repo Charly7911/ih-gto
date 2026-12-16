@@ -1979,248 +1979,258 @@
 
 
   async function descargarExcel() {
-    const btn = document.getElementById("btnExcel");
-    const texto = document.getElementById("textoBtn");
+  const btn = document.getElementById("btnExcel");
+  const texto = document.getElementById("textoBtn");
 
-    if (btn) btn.disabled = true;
-    if (texto) texto.textContent = "Generando Excel...";
+  if (btn) btn.disabled = true;
+  if (texto) texto.textContent = "Generando Excel...";
 
-    if (btn) {
-      btn.style.backgroundColor = "#ffc107"; // amarillo
-      btn.style.borderColor = "#ffc107";
-      btn.style.color = "#000";
-    }
+  if (btn) {
+    btn.style.backgroundColor = "#ffc107"; // amarillo
+    btn.style.borderColor = "#ffc107";
+    btn.style.color = "#000";
+  }
 
-    const modoVista = document.getElementById("modoVista")?.value;
-    const esAnual = modoVista === "anual";
+  const modoVista = document.getElementById("modoVista")?.value;
+  const esAnual = modoVista === "anual";
 
-    const mesesLabels = [
-      "Ene", "Feb", "Mar", "Abr", "May", "Jun",
-      "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"
-    ];
+  const mesesLabels = [
+    "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+    "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"
+  ];
 
-    // =========================
-    // MESES SELECCIONADOS
-    // =========================
-    let mesesSeleccionados = typeof obtenerMesesSeleccionados === "function" ? obtenerMesesSeleccionados() : [];
+  // =========================
+  // MESES SELECCIONADOS
+  // =========================
+  let mesesSeleccionados = typeof obtenerMesesSeleccionados === "function" ? obtenerMesesSeleccionados() : [];
 
-    if (!esAnual && mesesSeleccionados.length === 0) {
-      alert("Selecciona al menos un mes.");
-      resetBotonExcel();
-      return;
-    }
+  if (!esAnual && mesesSeleccionados.length === 0) {
+    alert("Selecciona al menos un mes.");
+    resetBotonExcel();
+    return;
+  }
 
-    const params = new URLSearchParams();
+  const params = new URLSearchParams();
 
-    // 🟢 1. BANDERAS DE DESCARGA Y MODO
-    params.append("descarga", "true");
+  // 1. BANDERAS DE DESCARGA Y MODO
+  params.append("descarga", "true");
+  params.append("modo", "acumulado");
 
-    // 🔑 PERMITIR SIEMPRE MODO ACUMULADO O MULTIGRUPO PARA QUE EL BACKEND INCLUYA 'TOTAL GRUPO'
-    params.append("modo", "acumulado");
+  // =========================
+  // AÑOS
+  // =========================
+  const aniosChecked = Array.from(
+    document.querySelectorAll(".anio-check:checked")
+  ).map((el) => el.value);
 
-    // =========================
-    // AÑOS
-    // =========================
-    const aniosChecked = Array.from(
-      document.querySelectorAll(".anio-check:checked")
-    ).map((el) => el.value);
+  if (aniosChecked.length === 0) {
+    alert("Selecciona al menos un año.");
+    resetBotonExcel();
+    return;
+  }
 
-    if (aniosChecked.length === 0) {
-      alert("Selecciona al menos un año.");
-      resetBotonExcel();
-      return;
-    }
+  aniosChecked.forEach((a) => params.append("anios[]", a));
 
-    aniosChecked.forEach((a) => params.append("anios[]", a));
+  // Listas completas de columnas
+  const columnasDeseadas = [
+    "especialidad", "especialidad_por_dia", "mental", "bucal", "consultas", "consultas_por_dia",
+    "laboratorio", "rayosx", "ultrasonido", "electro", "encefa", "tac", "rnm", "anatomia",
+    "calificada", "no_calificada", "porcentaje_calificada", "urgencias", "urgencias_por_dia",
+    "medica", "accidentes", "pediatrica", "ginecobstetricia",
+    "nac_eutocico", "nac_distocico", "nac_cesarea", "total_nacimientos", "nacimientos_por_dia", "porcentaje_cesareas",
+    "abortos_lui", "abortos_ameu", "abortos_medicado", "abortos_no_especificado", "abortos_total",
+    "eventos_obstetricos", "total_apeo", "porcentaje_apeo", "eventos_obstetricos_adolescentes", "adolescente_apeo", "porcentaje_adolescente_apeo",
+    "egre_med_interna", "egre_cirugia", "egre_pediatria", "egre_gineco", "egre_otros", "total_egresos",
+    "egre_med_int_48h", "egre_cirugia_48h", "egre_pediatria_48h", "egre_gineco_48h", "egre_otros_48h", "total_egresos_48h",
+    "med_int_dentro", "cirugia_dentro", "gineco_dentro", "pediatria_dentro", "otros_dentro", "total_proced_dentro", "prom_inter_diarias_qx",
+    "med_int_fuera", "cirugia_fuera", "gineco_fuera", "pediatria_fuera", "otros_fuera", "total_proced_fuera",
+    "total_proced_med_int", "total_proced_cirugia", "total_proced_gineco", "total_proced_pediatria", "total_proced_otros", "total_proced",
+    "egre_defunciones", "defunciones_med_interna", "defunciones_cirugia", "defunciones_ginecobstetricia", "defunciones_pediatria", "defunciones_otros", "mortalidad_cruda",
+    "egre_defunciones_48h", "def_48h_med_interna", "def_48h_cirugia", "def_48h_ginecobstetricia", "def_48h_pediatria", "def_48h_otros", "mortalidad_ajustada",
+    "dias_p_med_int", "dias_p_cirugia", "dias_p_gineco", "dias_p_pediatria", "dias_p_otros",
+    "porcentaje_ocupacion_med_interna", "porcentaje_ocupacion_cirugia", "porcentaje_ocupacion_pediatria", "porcentaje_ocupacion_gineco", "porcentaje_ocupacion_otros", "porcentaje_ocupacion",
+    "prom_estancia_med_interna", "prom_estancia_cirugia", "prom_estancia_pediatria", "prom_estancia_gineco", "prom_estancia_otros", "prom_dias_estancia",
+    "indice_rotacion", "interv_sustitucion",
+    "camas_total", "camas_med_int", "camas_cirugia", "camas_gineco", "camas_pediatria", "camas_otros",
+    "quirofanos", "hab_urgencias", "hab_observacion", "hab_quemados", "hab_lab_parto", "hab_recup_pp", "hab_cirug_amb", "hab_recup_pq", "hab_cuid_int", "hab_uci_adulto", "hab_uci_ped", "hab_otras_areas"
+  ];
 
-    // Listas completas de columnas
-    const columnasDeseadas = [
-      "especialidad", "especialidad_por_dia", "mental", "bucal", "consultas", "consultas_por_dia",
-      "laboratorio", "rayosx", "ultrasonido", "electro", "encefa", "tac", "rnm", "anatomia",
-      "calificada", "no_calificada", "porcentaje_calificada", "urgencias", "urgencias_por_dia",
-      "medica", "accidentes", "pediatrica", "ginecobstetricia",
-      "nac_eutocico", "nac_distocico", "nac_cesarea", "total_nacimientos", "nacimientos_por_dia", "porcentaje_cesareas",
-      "abortos_lui", "abortos_ameu", "abortos_medicado", "abortos_no_especificado", "abortos_total",
-      "eventos_obstetricos", "total_apeo", "porcentaje_apeo", "eventos_obstetricos_adolescentes", "adolescente_apeo", "porcentaje_adolescente_apeo",
-      "egre_med_interna", "egre_cirugia", "egre_pediatria", "egre_gineco", "egre_otros", "total_egresos",
-      "egre_med_int_48h", "egre_cirugia_48h", "egre_pediatria_48h", "egre_gineco_48h", "egre_otros_48h", "total_egresos_48h",
-      "med_int_dentro", "cirugia_dentro", "gineco_dentro", "pediatria_dentro", "otros_dentro", "total_proced_dentro", "prom_inter_diarias_qx",
-      "med_int_fuera", "cirugia_fuera", "gineco_fuera", "pediatria_fuera", "otros_fuera", "total_proced_fuera",
-      "total_proced_med_int", "total_proced_cirugia", "total_proced_gineco", "total_proced_pediatria", "total_proced_otros", "total_proced",
-      "egre_defunciones", "defunciones_med_interna", "defunciones_cirugia", "defunciones_ginecobstetricia", "defunciones_pediatria", "defunciones_otros", "mortalidad_cruda",
-      "egre_defunciones_48h", "def_48h_med_interna", "def_48h_cirugia", "def_48h_ginecobstetricia", "def_48h_pediatria", "def_48h_otros", "mortalidad_ajustada",
-      "dias_p_med_int", "dias_p_cirugia", "dias_p_gineco", "dias_p_pediatria", "dias_p_otros",
-      "porcentaje_ocupacion_med_interna", "porcentaje_ocupacion_cirugia", "porcentaje_ocupacion_pediatria", "porcentaje_ocupacion_gineco", "porcentaje_ocupacion_otros", "porcentaje_ocupacion",
-      "prom_estancia_med_interna", "prom_estancia_cirugia", "prom_estancia_pediatria", "prom_estancia_gineco", "prom_estancia_otros", "prom_dias_estancia",
-      "indice_rotacion", "interv_sustitucion",
-      "camas_total", "camas_med_int", "camas_cirugia", "camas_gineco", "camas_pediatria", "camas_otros",
-      "quirofanos", "hab_urgencias", "hab_observacion", "hab_quemados", "hab_lab_parto", "hab_recup_pp", "hab_cirug_amb", "hab_recup_pq", "hab_cuid_int", "hab_uci_adulto", "hab_uci_ped", "hab_otras_areas"
-    ];
+  const columnasEquipo = [
+    "arco_c_analogo", "arco_c_digital", "bascula_estadimetro", "bascula_bebe", "camilla_radiotransp", "cardiotocografo", "carro_rojo_reanim",
+    "cuna_calor_rad", "cuna_calor_rad_foto", "defibrilador_monit", "ecocardiografo", "electrocardiografo", "estuche_diag", "incubadora_fototer",
+    "incubadora_trasl", "incubadora_cuidados", "lampara_quirurgica_doble", "lampara_quir_port", "lampara_quir_senc", "mesa_quir_obs", "mesa_exploracion",
+    "mesa_quir_gral", "microscopio_rutina", "monitor_radiacion", "monitor_signos_vit_avanz", "monitor_signos_neo", "monitor_signos_bas", "monitor_traslado",
+    "monitor_signos_int", "monitor_signos_vit_neona", "monitor_anestesia", "negatoscopio", "refrige_lab", "sierra_yesos", "ultrasonido_diag",
+    "unidad_anestesia_bas", "ultrasonido_terap", "unidad_dental", "unidad_rx_analogo", "unidad_rx_dental", "unidad_rx_digital", "unidad_rx_port_ana",
+    "unidad_rx_port_dig", "fluoroscopio_dig", "fluoroscopio_dig_analog", "mastografo_digital", "mastografo_estereo", "mastografo_estereo_tomosin",
+    "microscopio_cirugia", "resonancia_mag", "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64"
+  ];
 
-    const columnasEquipo = [
-      "arco_c_analogo", "arco_c_digital", "bascula_estadimetro", "bascula_bebe", "camilla_radiotransp", "cardiotocografo", "carro_rojo_reanim",
-      "cuna_calor_rad", "cuna_calor_rad_foto", "defibrilador_monit", "ecocardiografo", "electrocardiografo", "estuche_diag", "incubadora_fototer",
-      "incubadora_trasl", "incubadora_cuidados", "lampara_quirurgica_doble", "lampara_quir_port", "lampara_quir_senc", "mesa_quir_obs", "mesa_exploracion",
-      "mesa_quir_gral", "microscopio_rutina", "monitor_radiacion", "monitor_signos_vit_avanz", "monitor_signos_neo", "monitor_signos_bas", "monitor_traslado",
-      "monitor_signos_int", "monitor_signos_vit_neona", "monitor_anestesia", "negatoscopio", "refrige_lab", "sierra_yesos", "ultrasonido_diag",
-      "unidad_anestesia_bas", "ultrasonido_terap", "unidad_dental", "unidad_rx_analogo", "unidad_rx_dental", "unidad_rx_digital", "unidad_rx_port_ana",
-      "unidad_rx_port_dig", "fluoroscopio_dig", "fluoroscopio_dig_analog", "mastografo_digital", "mastografo_estereo", "mastografo_estereo_tomosin",
-      "microscopio_cirugia", "resonancia_mag", "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64"
-    ];
+  // =========================
+  // UNIDADES (PRIORIZA UNIDADES ACTIVAS EN GRÁFICA ANTES DE todasUnidades)
+  // =========================
+  let unidadesSeleccion = [];
 
-   // =========================
-    // UNIDADES
-    // =========================
-    let unidadesSeleccion = [];
+  if (typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0) {
+    unidadesSeleccion = Array.from(unidadesSeleccionadas);
+  } else {
+    // Busca chips/pistas/elementos soltados en el área de graficado que tengan CLUES
+    const chipsActivos = Array.from(
+      document.querySelectorAll("[data-clues], [data-unidad], .pista-unidad, .chip-unidad")
+    )
+      .filter((el) => !el.closest("#listaGenerales, #listaComunitarios, #listaEspecialidad, .popover-list-inline"))
+      .map((el) => el.dataset.clues || el.dataset.unidad || el.getAttribute("data-clues") || "")
+      .filter(Boolean);
 
-    // 1. Prioriza la unidad/unidades que ya están colocadas en el área de graficado
-    //    (reemplaza `pistasGrafica` o `unidadActiva` por el nombre real de tu variable en JS)
-    if (typeof pistasGrafica !== "undefined" && Array.isArray(pistasGrafica) && pistasGrafica.length > 0) {
-      unidadesSeleccion = [...pistasGrafica];
-    } else if (typeof unidadActiva !== "undefined" && unidadActiva) {
-      unidadesSeleccion = [unidadActiva];
-    } else if (typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0) {
-      unidadesSeleccion = Array.from(unidadesSeleccionadas);
+    if (chipsActivos.length > 0) {
+      unidadesSeleccion = chipsActivos;
     } else if (typeof todasUnidades !== "undefined") {
       unidadesSeleccion = todasUnidades.map((u) => u.clues || u.id || u);
     }
+  }
 
-    const cluesUnicos = new Set();
-    unidadesSeleccion.forEach((u) => {
-      const rawVal = typeof u === "object" ? (u.clues || u.value || u.id) : u;
-      const val = rawVal ? String(rawVal).trim().toUpperCase() : "";
-      if (val && val !== "TODAS" && !cluesUnicos.has(val)) {
-        cluesUnicos.add(val);
-        params.append("clues[]", val);
-      }
-    });
-
-    // =========================
-    // INDICADORES SELECCIONADOS
-    // =========================
-    const indicadoresSeleccion =
-      typeof indicadoresSeleccionados !== "undefined" && indicadoresSeleccionados.size > 0
-        ? Array.from(indicadoresSeleccionados)
-        : [];
-
-    indicadoresSeleccion.forEach((i) => {
-      params.append("indicadores[]", i);
-    });
-
-    // =========================
-    // MESES
-    // =========================
-    if (esAnual) {
-      params.append("meses[]", "13");
-    } else {
-      mesesSeleccionados.forEach((m) => {
-        params.append("meses[]", m);
-      });
+  const cluesUnicos = new Set();
+  unidadesSeleccion.forEach((u) => {
+    const rawVal = typeof u === "object" ? (u?.clues || u?.value || u?.id) : u;
+    const val = rawVal ? String(rawVal).trim().toUpperCase() : "";
+    if (val && val !== "TODAS" && !cluesUnicos.has(val)) {
+      cluesUnicos.add(val);
+      params.append("clues[]", val);
     }
+  });
 
-    // =========================
-    // FETCH A LA API
-    // =========================
-    let dataTotal = [];
+  // =========================
+  // INDICADORES SELECCIONADOS
+  // =========================
+  const indicadoresSeleccion =
+    typeof indicadoresSeleccionados !== "undefined" && indicadoresSeleccionados.size > 0
+      ? Array.from(indicadoresSeleccionados)
+      : [];
 
-    try {
-      const res = await fetch("/grafica/api/indicadores?" + params.toString());
-      dataTotal = await res.json();
+  indicadoresSeleccion.forEach((i) => {
+    params.append("indicadores[]", i);
+  });
 
-      if (!dataTotal || !dataTotal.length) {
-        alert("No hay datos para descargar.");
-        resetBotonExcel();
-        return;
-      }
-    } catch (e) {
-      console.error(e);
-      alert("Error al conectar con el servidor.");
+  // =========================
+  // MESES
+  // =========================
+  if (esAnual) {
+    params.append("meses[]", "13");
+  } else {
+    mesesSeleccionados.forEach((m) => {
+      params.append("meses[]", m);
+    });
+  }
+
+  // =========================
+  // FETCH A LA API
+  // =========================
+  let dataTotal = [];
+
+  try {
+    const res = await fetch("/grafica/api/indicadores?" + params.toString());
+    dataTotal = await res.json();
+
+    if (!dataTotal || !dataTotal.length) {
+      alert("No hay datos para descargar.");
       resetBotonExcel();
       return;
     }
-
-    // =========================
-    // FILTRADO Y CONSTRUCCIÓN DE MATRIZ
-    // =========================
-    const filas = dataTotal.filter((d) => {
-      const mesNum = parseInt(d.mes);
-      if (esAnual) {
-        return mesNum === 13;
-      }
-      return mesesSeleccionados.map(Number).includes(mesNum);
-    });
-
-    const columnasPresentes = new Set();
-    filas.forEach((d) => {
-      if (d.indicador) {
-        columnasPresentes.add(d.indicador.trim().toLowerCase());
-      }
-    });
-
-    const columnas = [];
-    columnasDeseadas.concat(columnasEquipo).forEach((c) => {
-      const cNorm = c.trim().toLowerCase();
-      if (columnasPresentes.has(cNorm) && !columnas.includes(cNorm)) {
-        columnas.push(cNorm);
-      }
-    });
-
-    if (columnas.length === 0) {
-      columnasPresentes.forEach((c) => columnas.push(c));
-    }
-
-    const matriz = {};
-    const str = (val) => (val || "").toString();
-
-    filas.forEach((d) => {
-      // 🟢 FIX CRÍTICO: Mapeo preciso de la fila "TOTAL GRUPO"
-      const cluesRaw = str(d.clues).trim().toUpperCase();
-      const unidadRaw = str(d.nombre_unidad).trim().toUpperCase();
-
-      const esGrupoTotal = cluesRaw === "TOTAL" ||
-        cluesRaw.startsWith("GRUPO_") ||
-        unidadRaw.includes("TOTAL");
-
-      const unidad = esGrupoTotal ? "TOTAL GRUPO" : (d.nombre_unidad || "SIN UNIDAD");
-      const clues = esGrupoTotal ? "TOTAL" : (d.clues || "");
-      const anio = d.anio;
-      const mesNum = parseInt(d.mes);
-
-      const mesTexto =
-        mesNum === 13
-          ? (typeof formatearRangoMeses === "function"
-            ? formatearRangoMeses(mesesSeleccionados, mesesLabels)
-            : "Ene - Dic")
-          : mesesLabels[mesNum - 1] || `Mes ${mesNum}`;
-
-      // 🔑 La clave incluye 'clues' para separar las unidades individuales de la fila 'TOTAL GRUPO' del mismo mes/año
-      const key = `${clues}|${unidad}|${anio}|${mesTexto}`;
-
-      if (!matriz[key]) {
-        matriz[key] = {
-          clues: clues,
-          unidad: unidad,
-          anio: anio,
-          mes: mesTexto,
-          valores: {}
-        };
-      }
-
-      const indicador = d.indicador.trim().toLowerCase();
-      const valor = parseFloat(d.valor) || 0;
-
-      matriz[key].valores[indicador] = valor;
-    });
-
-    // =========================
-    // EXPORTAR A EXCEL
-    // =========================
-    if (typeof exportarXLSX === "function") {
-      exportarXLSX(matriz, columnas);
-    }
-
+  } catch (e) {
+    console.error(e);
+    alert("Error al conectar con el servidor.");
     resetBotonExcel();
+    return;
   }
+
+  // =========================
+  // FILTRADO Y CONSTRUCCIÓN DE MATRIZ
+  // =========================
+  let filas = dataTotal.filter((d) => {
+    const mesNum = parseInt(d.mes, 10);
+    if (esAnual) {
+      return mesNum === 13;
+    }
+    return mesesSeleccionados.map(Number).includes(mesNum);
+  });
+
+  // Si se solicitó exactamente 1 unidad, conservar solo esa unidad en la matriz
+  if (cluesUnicos.size === 1) {
+    const unicaClues = Array.from(cluesUnicos)[0];
+    filas = filas.filter(
+      (d) => String(d.clues || "").trim().toUpperCase() === unicaClues
+    );
+  }
+
+  const columnasPresentes = new Set();
+  filas.forEach((d) => {
+    if (d.indicador) {
+      columnasPresentes.add(d.indicador.trim().toLowerCase());
+    }
+  });
+
+  const columnas = [];
+  columnasDeseadas.concat(columnasEquipo).forEach((c) => {
+    const cNorm = c.trim().toLowerCase();
+    if (columnasPresentes.has(cNorm) && !columnas.includes(cNorm)) {
+      columnas.push(cNorm);
+    }
+  });
+
+  if (columnas.length === 0) {
+    columnasPresentes.forEach((c) => columnas.push(c));
+  }
+
+  const matriz = {};
+  const str = (val) => (val || "").toString();
+
+  filas.forEach((d) => {
+    const cluesRaw = str(d.clues).trim().toUpperCase();
+    const unidadRaw = str(d.nombre_unidad).trim().toUpperCase();
+
+    const esGrupoTotal = cluesRaw === "TOTAL" ||
+      cluesRaw.startsWith("GRUPO_") ||
+      unidadRaw.includes("TOTAL");
+
+    const unidad = esGrupoTotal ? "TOTAL GRUPO" : (d.nombre_unidad || "SIN UNIDAD");
+    const clues = esGrupoTotal ? "TOTAL" : (d.clues || "");
+    const anio = d.anio;
+    const mesNum = parseInt(d.mes, 10);
+
+    const mesTexto =
+      mesNum === 13
+        ? (typeof formatearRangoMeses === "function"
+          ? formatearRangoMeses(mesesSeleccionados, mesesLabels)
+          : "Ene - Dic")
+        : mesesLabels[mesNum - 1] || `Mes ${mesNum}`;
+
+    const key = `${clues}|${unidad}|${anio}|${mesTexto}`;
+
+    if (!matriz[key]) {
+      matriz[key] = {
+        clues: clues,
+        unidad: unidad,
+        anio: anio,
+        mes: mesTexto,
+        valores: {}
+      };
+    }
+
+    const indicador = d.indicador.trim().toLowerCase();
+    const valor = parseFloat(d.valor) || 0;
+
+    matriz[key].valores[indicador] = valor;
+  });
+
+  // =========================
+  // EXPORTAR A EXCEL
+  // =========================
+  if (typeof exportarXLSX === "function") {
+    exportarXLSX(matriz, columnas);
+  }
+
+  resetBotonExcel();
+}
 
   // Formatear los meses para la descarga
 
