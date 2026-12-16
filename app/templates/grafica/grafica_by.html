@@ -2183,6 +2183,7 @@
 
   const matriz = {};
   const str = (val) => (val || "").toString();
+  console.log("URL DESCARGA:", "/grafica/api/indicadores?" + params.toString());
 
   filas.forEach((d) => {
     const cluesRaw = str(d.clues).trim().toUpperCase();
