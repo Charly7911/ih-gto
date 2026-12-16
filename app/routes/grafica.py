@@ -1726,7 +1726,15 @@ def indicadores():
 
         # CASO 1: DESCARGA A EXCEL
         if es_peticion_descarga:
-            if data_base_unidades:
+            # Si se seleccionó exactamente 1 unidad, mantener solo esa unidad
+            if len(unidades) == 1:
+                unidad_unica = str(unidades[0]).strip().upper()
+                data_base_unidades = [
+                    r for r in data_base_unidades
+                    if str(r.get("clues", "")).strip().upper() == unidad_unica
+                ]
+                data_acumulada = list(data_base_unidades)
+            elif data_base_unidades:
                 totales_globales = generar_total_general(
                     data_acumulada=data_base_unidades,
                     meses_validos=meses_validos,
