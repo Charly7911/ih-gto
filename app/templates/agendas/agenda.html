@@ -31,8 +31,12 @@
                 </div>
             </div>
         </div>
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
         <div id="page-content-wrapper" class="flex-grow-1">
+            <button type="button" id="btnToggleMenu" class="btn-toggle-sidebar" aria-label="Abrir menú">
+                ☰ Menú
+            </button>
 
             <div class="visor-wrapper">
 
@@ -72,15 +76,19 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/turn.js/3/turn.min.js"></script>
 
     <script>
-        // 1. Función GLOBAL para navegar y desplegar (Debe estar fuera de $(document).ready o fuera de crearLibro)
-        function navegarYDesplegar(collapseId, numeroPagina, nombreSeccion) {
-            // 1. Saltar a la página
-            $('#flipbook').turn('page', numeroPagina);
+        // Helper para cerrar el sidebar en pantallas móviles
+        function cerrarMenuMovil() {
+            if (window.innerWidth <= 992) {
+                $("#sidebar-wrapper").removeClass("active");
+                $("#sidebar-backdrop").removeClass("show");
+            }
+        }
 
-            // 2. Cambiar el título dinámico
+        // 1. Función GLOBAL para navegar y desplegar
+        function navegarYDesplegar(collapseId, numeroPagina, nombreSeccion) {
+            $('#flipbook').turn('page', numeroPagina);
             $('#tituloVisualizador').text(nombreSeccion);
 
-            // 3. Desplegar acordeón
             const el = document.getElementById(collapseId);
             if (el) {
                 const bsCollapse = bootstrap.Collapse.getOrCreateInstance(el);
@@ -88,20 +96,17 @@
             }
         }
 
-        // Asegúrate de que el visor sepa qué imágenes puede abrir
         let viewer = null;
 
         function inicializarVisor() {
-            // Apuntamos al contenedor donde están tus hojas (.page img)
             const gallery = document.getElementById('flipbook');
 
-            // Configuración profesional: Arrastre, Zoom con rueda, rotación
             viewer = new Viewer(gallery, {
                 inline: false,
                 viewed() {
-                    viewer.zoomTo(1); // Zoom inicial normal
+                    viewer.zoomTo(1);
                 },
-                navbar: false, // Ocultar miniaturas inferiores
+                navbar: false,
                 toolbar: {
                     zoomIn: 1,
                     zoomOut: 1,
@@ -115,9 +120,18 @@
             });
         }
 
-        // Llama a inicializarVisor() después de que el flipbook esté creado
-
         $(document).ready(function () {
+            // Control del menú lateral en celular
+            $("#btnToggleMenu").on("click", function (e) {
+                e.stopPropagation();
+                $("#sidebar-wrapper").toggleClass("active");
+                $("#sidebar-backdrop").toggleClass("show");
+            });
+
+            $("#sidebar-backdrop").on("click", function () {
+                cerrarMenuMovil();
+            });
+
             // 1. Obtener archivos del backend
             $.getJSON('/agenda/api/lista-paginas', function (data) {
                 if (data.paginas && data.paginas.length > 0) {
@@ -125,11 +139,16 @@
                 }
             });
 
+            function calcularDimensionesFlipbook() {
+                const container = document.getElementById("flipbook-container");
+                const width = container.clientWidth || 320;
+                const maxHeight = container.clientHeight || (window.innerHeight - 220);
+                const height = Math.min(width * 1.3, maxHeight);
+                return { width, height };
+            }
+
             function crearLibro(archivos) {
-
-
                 let flipbook = $('#flipbook');
-                let container = $('#flipbook-container');
                 let accordionContainer = $('#indiceAcordeon');
 
                 const titulosHojas = {
@@ -278,9 +297,7 @@
                     "133.webp": "Tasa de Mortalidad por Cáncer de Próstata Nacional y Guanajuato",
                     "134.webp": "Mortalidad y Tasa Nacional por Suicidios",
                     "135.webp": "Razón de Muerte Materna Nacional y Guanajuato"
-
-
-                }
+                };
 
                 flipbook.empty();
                 accordionContainer.empty();
@@ -293,43 +310,23 @@
                 ];
 
                 for (let i = 1; i <= 6; i++) archivosOrdenados.push(i + ".webp");
-
                 archivosOrdenados.push("6B.webp");
-
                 archivosOrdenados.push("Recursos_para_la_Salud.webp");
-
                 for (let i = 7; i <= 17; i++) archivosOrdenados.push(i + ".webp");
-
                 archivosOrdenados.push("Servicios_para_la_Salud.webp");
-
                 for (let i = 18; i <= 43; i++) archivosOrdenados.push(i + ".webp");
-
                 archivosOrdenados.push("Nacimientos.webp");
-
                 for (let i = 44; i <= 51; i++) archivosOrdenados.push(i + ".webp");
-
                 archivosOrdenados.push("Danos_a_la_Salud.webp");
-
                 for (let i = 52; i <= 135; i++) archivosOrdenados.push(i + ".webp");
-                // Control de navegación
-                let indiceActual = 0;
-
-                // Mapa archivo → página
-                let mapaPaginas = {};
-
-                archivosOrdenados.forEach((archivo, i) => {
-                    mapaPaginas[archivo] = i + 2; // +2 porque la página 1 es la portada
-                });
-
 
                 flipbook.append(`
-                        <div class="hard small-cover" style="width: 100% !important; height: 100% !important; padding: 0 !important;">
-                            <img src="/static/img/portada_ok.webp" style="width: 100% !important; height: 100% !important; object-fit: fill !important;">
-                        </div>
-                    `);
+                <div class="hard small-cover" style="width: 100% !important; height: 100% !important; padding: 0 !important;">
+                    <img src="/static/img/portada_ok.webp" style="width: 100% !important; height: 100% !important; object-fit: fill !important;">
+                </div>
+            `);
 
                 archivosOrdenados.forEach((archivo) => {
-                    // Agregamos la clase page-viewport envolviendo la imagen
                     flipbook.append(`<div class="page"><div class="page-viewport"><img src="/static/img/agenda/${archivo}"></div></div>`);
                 });
 
@@ -342,7 +339,6 @@
                     "Servicios para la Salud": { file: "Servicios_para_la_Salud.webp", rango: [24, 49], tipo: "grupo" },
                     "Nacimientos": { file: "Nacimientos.webp", rango: [51, 58], tipo: "grupo" },
                     "Daños a la Salud": { file: "Danos_a_la_Salud.webp", rango: [60, 143], tipo: "grupo" },
-
                 };
 
                 let titulosSecciones = {
@@ -353,97 +349,77 @@
                     61: "Daños a la Salud"
                 };
 
-                // 5. Crear el acordeón (Limpio)
-                // ... dentro de crearLibro, justo después de definir indiceEstructurado ...
-
                 accordionContainer.empty();
-                Object.entries(indiceEstructurado).forEach(([nombre, config], index) => {
-                    let collapseId = `col_${index}`;
-
-                    // AQUÍ ESTÁ LA MAGIA: Buscamos en qué posición del array está tu archivo
+                Object.entries(indiceEstructurado).forEach(([nombre, config]) => {
                     let indiceArchivo = archivosOrdenados.indexOf(config.file);
-                   
-                    let pag = indiceArchivo + 2; // +2 porque el índice 0 es la pág 2 (tras la portada)
+                    let pag = indiceArchivo + 2;
 
                     if (config.tipo === "directo") {
                         accordionContainer.append(`
-            <div class="accordion-item bg-dark border-secondary">
-                <button class="btn btn-dark text-white w-100 text-start" onclick="$('#flipbook').turn('page', ${pag})">
-                    ${nombre}
-                </button>
-            </div>`);
+                        <div class="accordion-item bg-dark border-secondary">
+                            <button class="btn btn-dark text-white w-100 text-start"
+                                onclick="$('#flipbook').turn('page', ${pag}); cerrarMenuMovil();">
+                                ${nombre}
+                            </button>
+                        </div>`);
                     } else {
+                        let collapseId = `col_${nombre.replace(/[^a-zA-Z0-9]/g, "_")}`;
                         accordionContainer.append(`
-                            <div class="accordion-item bg-dark border-secondary">
-                                <h2 class="accordion-header" id="head_${collapseId}">
-                                    <button class="accordion-button collapsed bg-dark text-white" type="button" 
-                        onclick="navegarYDesplegar('${collapseId}', ${pag}, '${nombre.replace(/'/g, "\\'")}')">
-                    ${nombre}
-                </button>
-                                </h2>
-                                <div id="${collapseId}" class="accordion-collapse collapse" data-bs-parent="#indiceAcordeon">
-                                    <div class="accordion-body bg-dark text-white p-2">
-                                    
-                <ul class="list-unstyled">${generarLinks(config, archivosOrdenados)}</ul>
-
-                                    </div>
+                        <div class="accordion-item bg-dark border-secondary">
+                            <h2 class="accordion-header" id="head_${collapseId}">
+                                <button class="accordion-button collapsed bg-dark text-white" type="button"
+                                    onclick="navegarYDesplegar('${collapseId}', ${pag}, '${nombre.replace(/'/g, "\\'")}')">
+                                    ${nombre}
+                                </button>
+                            </h2>
+                            <div id="${collapseId}" class="accordion-collapse collapse" data-bs-parent="#indiceAcordeon">
+                                <div class="accordion-body bg-dark text-white p-2">
+                                    <ul class="list-unstyled">${generarLinks(config, archivosOrdenados)}</ul>
                                 </div>
-                            </div>`);
+                            </div>
+                        </div>`);
                     }
                 });
 
-                // La función ahora recibe el objeto config completo de forma segura
-                // Cambia la definición de la función para que acepte el array de archivos
                 function generarLinks(config, listaArchivos) {
                     let rango = config.rango;
                     let etiqueta = config.label || "Hoja";
                     let links = "";
 
                     for (let i = rango[0]; i <= rango[1]; i++) {
-                        let nombreArchivo = listaArchivos[i]; // Ahora usa el parámetro
+                        let nombreArchivo = listaArchivos[i];
                         if (nombreArchivo) {
                             let titulo = (typeof titulosHojas !== 'undefined' && titulosHojas[nombreArchivo])
                                 ? titulosHojas[nombreArchivo]
                                 : `${etiqueta} ${i - rango[0] + 1}`;
 
-                            // Escapamos las comillas simples para que el string no se rompa
                             let tituloLimpio = titulo.replace(/'/g, "\\'");
 
                             links += `<li>
-                <a href="#" class="text-info text-decoration-none" 
-                   onclick="$('#flipbook').turn('page', ${i + 2}); $('#tituloVisualizador').text('${tituloLimpio}'); return false;">
-                    ${titulo}
-                </a>
-            </li>`;
+                            <a href="#" class="text-info text-decoration-none"
+                               onclick="$('#flipbook').turn('page', ${i + 2}); $('#tituloVisualizador').text('${tituloLimpio}'); cerrarMenuMovil(); return false;">
+                                ${titulo}
+                            </a>
+                        </li>`;
                         }
                     }
                     return links;
                 }
 
                 function ajustarFlipbook() {
-
-                    const container = document.getElementById("flipbook-container");
-
-                    const newWidth = container.clientWidth;
-                    const newHeight = newWidth * 1.3;
-
-                    $('#flipbook').turn("size", newWidth, newHeight);
+                    const { width, height } = calcularDimensionesFlipbook();
+                    $('#flipbook').turn("size", width, height);
                 }
 
-                // 6. Inicializar Turn.js
                 const portada = new Image();
-
                 portada.src = "/static/img/portada_ok.webp";
 
                 portada.onload = function () {
-
-                    const container = document.getElementById("flipbook-container");
-                    const containerWidth = container.clientWidth;
-                    const calculatedHeight = containerWidth * 1.3;
+                    const { width, height } = calcularDimensionesFlipbook();
 
                     flipbook.turn({
-                        width: containerWidth,
-                        height: calculatedHeight,
+                        width: width,
+                        height: height,
                         autoCenter: true,
                         display: 'single',
                         acceleration: true,
@@ -453,23 +429,19 @@
                     });
 
                     flipbook.bind('turning', function (event, page) {
-
                         let indice = page - 2;
                         let archivo = archivosOrdenados[indice];
 
-                        // PORTADA
                         if (page === 1) {
                             $('#tituloVisualizador').text("SALUD CON GRANDEZA: COMPROMISO DE TODOS.");
                             return;
                         }
 
-                        // HOJAS
                         if (archivo && titulosHojas[archivo]) {
                             $('#tituloVisualizador').text(titulosHojas[archivo]);
                             return;
                         }
 
-                        // SECCIONES
                         if (titulosSecciones[page]) {
                             $('#tituloVisualizador').text(titulosSecciones[page]);
                             return;
@@ -478,68 +450,41 @@
                         $('#tituloVisualizador').text(`Página ${page}`);
                     });
 
-                    // Mostrar flipbook ya cargado
                     document.getElementById("flipbook").classList.add("ready");
-
                     window.addEventListener("resize", ajustarFlipbook);
 
-                    // =========================
-                    // BOTÓN SIGUIENTE
-                    // =========================
                     $('#btn-next').off('click').on('click', function () {
-
                         let paginaActual = $('#flipbook').turn('page');
                         let totalPaginas = $('#flipbook').turn('pages');
-
                         if (paginaActual < totalPaginas) {
                             $('#flipbook').turn('next');
                         }
-
                     });
 
-                    // =========================
-                    // BOTÓN ANTERIOR
-                    // =========================
                     $('#btn-prev').off('click').on('click', function () {
-
                         let paginaActual = $('#flipbook').turn('page');
-
                         if (paginaActual > 1) {
                             $('#flipbook').turn('previous');
                         }
-
                     });
 
-                    // =========================
-                    // BOTÓN PORTADA
-                    // =========================
                     $('#btn-start').off('click').on('click', function () {
-
-                        indiceActual = 0;
-
                         flipbook.turn('page', 1);
-
                     });
-
                 };
             }
 
-
-            // Navegación con flechas del teclado
             $(document).keydown(function (e) {
                 switch (e.keyCode) {
-                    case 37: // Flecha Izquierda
+                    case 37:
                         $('#flipbook').turn('previous');
                         break;
-                    case 39: // Flecha Derecha
+                    case 39:
                         $('#flipbook').turn('next');
                         break;
                 }
             });
 
-
-
-            // Borra la función vieja y usa esta lógica de delegación
             $(document).on('click', '.page img', function (e) {
                 e.preventDefault();
 
@@ -555,17 +500,10 @@
                     toolbar: true,
                     tooltip: false,
                     transition: false,
-                    // 1. Evitamos que el usuario haga un zoom infinito que rompa la vista
                     minZoomRatio: 0.1,
                     maxZoomRatio: 5,
-
                     viewed() {
-                        // 2. FORZAR "FIT": Esto hace que la imagen se adapte al tamaño 
-                        // de la pantalla del usuario apenas abre, sin importar la resolución.
                         viewer.zoomTo(viewer.imageData.ratio);
-
-                        // Si aun así la sientes muy grande, puedes probar un valor fijo como:
-                        // viewer.zoomTo(0.5); 
                     },
                     hidden() {
                         viewer.destroy();
@@ -575,23 +513,16 @@
                 viewer.show();
             });
 
-            // Buscador dinámico con filtrado en tiempo real
             $('#buscadorHojas').on('input', function () {
                 let valor = $(this).val().toLowerCase();
 
-                // --- NUEVA LÓGICA DE RESET ---
                 if (valor === "") {
-                    // 1. Cerramos todos los acordeones usando la API de Bootstrap
                     $('.accordion-collapse').removeClass('show');
                     $('.accordion-button').addClass('collapsed').attr('aria-expanded', 'false');
-
-                    // 2. Mostramos todos los ítems y las listas que pudieron ocultarse
                     $(".accordion-item, .accordion-body li").show();
-                    return; // Detenemos la ejecución aquí
+                    return;
                 }
-                // -----------------------------
 
-                // Tu lógica actual de filtrado (se ejecuta solo si hay texto)
                 $(".accordion-item").each(function () {
                     let $item = $(this);
                     let textoSeccion = $item.find('.accordion-button').text().toLowerCase();
@@ -610,7 +541,6 @@
 
                     if (textoSeccion.indexOf(valor) > -1 || hayCoincidenciaEnHojas) {
                         $item.show();
-                        // Al buscar, forzamos la apertura
                         $item.find('.accordion-collapse').addClass('show');
                         $item.find('.accordion-button').removeClass('collapsed').attr('aria-expanded', 'true');
                     } else {
@@ -619,9 +549,9 @@
                 });
             });
 
-
             window.addEventListener("scroll", function () {
                 const footer = document.getElementById("footer");
+                if (!footer) return;
 
                 if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 5) {
                     footer.classList.add("footer-visible");
@@ -629,7 +559,6 @@
                     footer.classList.remove("footer-visible");
                 }
             });
-
         });
     </script>
 
