@@ -25,7 +25,7 @@
                 <strong>Registro de Usuarios</strong>
             </div>
             <div class="card-body" id="formulario" style="display: none;">
-                <form method="POST" action="{{ url_for('admin.crear_usuario') }}" enctype="multipart/form-data"
+                <form id="formCrearUsuario" method="POST" action="{{ url_for('admin.crear_usuario') }}"
                     autocomplete="off">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -140,6 +140,7 @@
                                     <label style="cursor:pointer; margin:0;">
                                         <input type="checkbox" name="activo" value="1"
                                             {% if user.activo %}checked{% endif %}
+                                            {% if user.id == current_user.id %}disabled title="No puedes desactivar tu propio usuario"{% endif %}
                                             onchange="this.form.submit()">
                                         <span>{{ 'Activo' if user.activo else 'Inactivo' }}</span>
                                     </label>
@@ -162,6 +163,7 @@
                                 <a href="{{ url_for('admin.editar_usuario', id=user.id) }}"
                                     style="margin-right: 8px; color: #007bff; text-decoration: none;">Editar</a>
 
+                                {% if user.id != current_user.id %}
                                 <form action="{{ url_for('admin.eliminar_usuario', id=user.id) }}" method="POST"
                                     style="display:inline;"
                                     onsubmit="return confirm('¿Estás seguro de que deseas eliminar este usuario?');">
@@ -171,6 +173,7 @@
                                         Eliminar
                                     </button>
                                 </form>
+                                {% endif %}
                             </td>
                         </tr>
                         {% endfor %}
@@ -214,21 +217,18 @@
             });
         };
 
-        // 3. Validar Correo antes de enviar
-        $('#guardarBtn').on('click', function (e) {
-            e.preventDefault();
-
+        // 3. Validar Correo en el submit del formulario
+        $('#formCrearUsuario').on('submit', function (e) {
             let email = $('#email').val().trim();
             let validEmail = /^[\w\.-]+@(gmail\.com|hotmail\.com|outlook\.com|guanajuato\.gob\.mx)$/i;
 
             if (!validEmail.test(email)) {
+                e.preventDefault();
                 $('#correo-error').show();
-                return;
+                return false;
             } else {
                 $('#correo-error').hide();
             }
-
-            $(this).closest('form').submit();
         });
 
         // 4. Ocultar mensajes flash automáticamente

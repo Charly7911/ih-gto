@@ -3,7 +3,7 @@ from datetime import timedelta
 import pymysql
 pymysql.install_as_MySQLdb()  # ⚡ IMPORTANTE: llamar la función
 import MySQLdb
-from flask import Flask, flash, redirect, url_for
+from flask import Flask, flash, redirect, request, url_for
 from flask_login import LoginManager, current_user, logout_user
 from flask_mysqldb import MySQL  # Necesario para la extensión de Flask
 from flask_wtf.csrf import CSRFProtect
@@ -88,6 +88,8 @@ def create_app():
     # --------------------------------------
     @app.before_request
     def check_active_user():
+        if request.endpoint in ('main.login', 'static') or (request.endpoint and request.endpoint.startswith('static')):
+            return None
         if current_user.is_authenticated and not getattr(current_user, 'activo', True):
             logout_user()
             flash('Tu cuenta ha sido desactivada.', 'warning')
