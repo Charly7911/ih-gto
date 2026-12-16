@@ -3,8 +3,8 @@ from datetime import timedelta
 import pymysql
 pymysql.install_as_MySQLdb()  # ⚡ IMPORTANTE: llamar la función
 import MySQLdb
-from flask import Flask
-from flask_login import LoginManager
+from flask import Flask, flash, redirect, url_for
+from flask_login import LoginManager, current_user, logout_user
 from flask_mysqldb import MySQL  # Necesario para la extensión de Flask
 from flask_wtf.csrf import CSRFProtect
 from config import Config
@@ -23,8 +23,7 @@ def create_app():
     app.config['SESSION_PERMANENT'] = False  # La sesión no es permanente por defecto
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-   
-    
+
     # Tamaño máximo para cargas
     app.config['MAX_CONTENT_LENGTH'] = 250 * 1024 * 1024  # 250 MB
 
@@ -34,13 +33,12 @@ def create_app():
     login_manager.session_protection = "basic"
     csrf.init_app(app)
 
-        
     login_manager.login_view = 'main.login'
 
     # --------------------------------------
     # IMPORTAR Y REGISTRAR BLUEPRINTS
     # --------------------------------------
-    #from app.routes.auth_routes import main as auth_bp
+    # from app.routes.auth_routes import main as auth_bp
     from app.routes.admin_routes import admin as admin_bp
     from app.routes.egresos import egresos as egresos_bp
     from app.routes.reportes import reportes as reportes_bp
@@ -58,9 +56,9 @@ def create_app():
     login_manager.anonymous_user = Anonymous
 
     # Rutas principales
-    #app.register_blueprint(auth_bp)  # login
+    # app.register_blueprint(auth_bp)  # login
     app.register_blueprint(admin_bp, url_prefix='/admin')
-    #app.register_blueprint(usuarios_bp, url_prefix='/usuarios')
+    # app.register_blueprint(usuarios_bp, url_prefix='/usuarios')
 
     # Módulos hospitalarios
     app.register_blueprint(bienvenida_bd)
@@ -86,17 +84,28 @@ def create_app():
         return "Error interno del servidor", 500
 
     # --------------------------------------
+    # BLOQUEAR USUARIOS INACTIVOS CON SESIÓN ABIERTA
+    # --------------------------------------
+    @app.before_request
+    def check_active_user():
+        if current_user.is_authenticated and not getattr(current_user, 'activo', True):
+            logout_user()
+            flash('Tu cuenta ha sido desactivada.', 'warning')
+            return redirect(url_for('main.login'))
+
+    # --------------------------------------
     # CARGA DE USUARIO (Flask-Login)
     # --------------------------------------
     @login_manager.user_loader
     def load_user(user_id):
         cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        cursor.execute("SELECT * FROM user WHERE id = %s", (user_id,))
-        user_data = cursor.fetchone()
-        cursor.close()
+        try:
+            cursor.execute("SELECT * FROM user WHERE id = %s", (user_id,))
+            user_data = cursor.fetchone()
+            if not user_data:
+                return None
 
-        from app.models import User
-        if user_data:
+            from app.models import User
             return User(
                 id=user_data['id'],
                 nombre=user_data['nombre'],
@@ -105,12 +114,13 @@ def create_app():
                 email=user_data['email'],
                 username=user_data['username'],
                 password=user_data['password'],
-                fecha_registro=user_data['fecha_registro'],
                 rol_id=user_data['rol_id'],
                 activo=user_data.get('activo', 1),
+                fecha_registro=user_data.get('fecha_registro'),
                 nombre_oculto=user_data.get('nombre_oculto', '')
             )
-        return None
+        finally:
+            cursor.close()
 
     return app
 
