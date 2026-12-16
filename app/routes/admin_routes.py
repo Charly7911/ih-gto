@@ -87,16 +87,17 @@ def crear_usuario():
 
             cursor.execute("""
                 INSERT INTO user
-                    (nombre, primer_apellido, segundo_apellido, email, username, password, rol_id, activo)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    (nombre, primer_apellido, segundo_apellido, email, username, password, rol_id, nombre_oculto, activo)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 nombre,
                 primer_apellido,
-                segundo_apellido,
+                segundo_apellido or '',
                 email,
                 username,
                 hashed_password,
                 int(rol_id),
+                '',
                 activo
             ))
             mysql.connection.commit()

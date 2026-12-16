@@ -102,13 +102,12 @@ def create_app():
                 nombre=user_data['nombre'],
                 primer_apellido=user_data['primer_apellido'],
                 segundo_apellido=user_data['segundo_apellido'],
-                sexo=user_data['sexo'],
-                rfc=user_data['rfc'],
                 email=user_data['email'],
                 username=user_data['username'],
                 password=user_data['password'],
                 fecha_registro=user_data['fecha_registro'],
                 rol_id=user_data['rol_id'],
+                activo=user_data.get('activo', 1),
                 nombre_oculto=user_data.get('nombre_oculto', '')
             )
         return None
