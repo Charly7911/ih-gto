@@ -11,6 +11,7 @@ from flask_login import login_required, current_user
 from app import mysql
 from werkzeug.security import generate_password_hash
 from werkzeug.utils import secure_filename
+from functools import wraps
 
 
 admin = Blueprint('admin', __name__)
