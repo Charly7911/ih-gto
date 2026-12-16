@@ -1,0 +1,100 @@
+{% extends "layout/base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/styles_form_usuarios.css') }}">
+
+<div class="lomo"></div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flash-messages">
+    {% for category, message in messages %}
+    <div class="alert alert-{{ category }} flash-message">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<div class="main-content">
+    <div class="form-container">
+        <div class="card">
+            <div class="card-header">
+                <strong>Editar Usuario #{{ usuario.id }}</strong>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('admin.editar_usuario', id=usuario.id) }}" autocomplete="off">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="nombre">Nombre</label>
+                        <input type="text" class="form-control" id="nombre" name="nombre"
+                            value="{{ usuario.nombre }}" required
+                            oninput="this.value = this.value.toUpperCase();">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="primer_apellido">Primer Apellido</label>
+                        <input type="text" class="form-control" id="primer_apellido" name="primer_apellido"
+                            value="{{ usuario.primer_apellido }}" required
+                            oninput="this.value = this.value.toUpperCase();">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="segundo_apellido">Segundo Apellido</label>
+                        <input type="text" class="form-control" id="segundo_apellido" name="segundo_apellido"
+                            value="{{ usuario.segundo_apellido or '' }}"
+                            oninput="this.value = this.value.toUpperCase();">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email">Correo:</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                            value="{{ usuario.email }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="username">Usuario:</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                            value="{{ usuario.username }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password">Nueva Contraseña (opcional):</label>
+                        <input type="password" class="form-control" id="password" name="password"
+                            autocomplete="new-password" minlength="8"
+                            placeholder="Déjala en blanco para conservar la actual">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="rol_id" class="form-label"><strong>Rol Asignado:</strong></label>
+                        <select class="form-control" name="rol_id" id="rol_id" required>
+                            {% for rol in roles %}
+                            <option value="{{ rol.id }}" {% if rol.id == usuario.rol_id %}selected{% endif %}>
+                                {{ rol.nombre }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="activo" name="activo" value="1"
+                                {% if usuario.activo %}checked{% endif %}>
+                            <label class="form-check-label" for="activo">
+                                Usuario activo
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="card-footer text-muted">
+                        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                        <a href="{{ url_for('admin.crear_usuario') }}" class="btn btn-secondary">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

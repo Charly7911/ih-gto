@@ -36,7 +36,7 @@ def admin_required(f):
     def decorated_function(*args, **kwargs):
         if not current_user.is_authenticated or current_user.rol_id != 6:
             flash('No tienes permisos para acceder a esta página.', 'danger')
-            return redirect(url_for('admin.index'))
+            return redirect(url_for('admin.dashboard'))
         return f(*args, **kwargs)
     return decorated_function
 
