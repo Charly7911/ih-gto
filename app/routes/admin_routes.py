@@ -15,6 +15,12 @@ from werkzeug.utils import secure_filename
 
 admin = Blueprint('admin', __name__)
 
+
+ROLES = [
+    {'id': 1, 'nombre': 'Usuario'},
+    {'id': 6, 'nombre': 'Administrador'}
+]
+
 @admin.route('/')
 @login_required
 def dashboard():
@@ -24,138 +30,251 @@ def dashboard():
     return render_template('admin/dashboard.html')
 
 
-# ------------------------------
-# USUARIOS
-# ------------------------------
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated or current_user.rol_id != 6:
+            flash('No tienes permisos para acceder a esta página.', 'danger')
+            return redirect(url_for('admin.index'))
+        return f(*args, **kwargs)
+    return decorated_function
 
 
+def _get_field(name, default=''):
+    val = request.form.get(name, default)
+    return val.strip() if isinstance(val, str) else default
+
+
+# ------------------------------
+# CREAR Y LISTAR USUARIOS
+# ------------------------------
 @admin.route('/usuarios/crear', methods=['GET', 'POST'])
 @login_required
+@admin_required
 def crear_usuario():
-    if current_user.rol_id != 6:
-        flash('No tienes permisos para acceder a esta página.', 'danger')
-        return redirect(url_for('admin.index'))
-    
     if request.method == 'POST':
-        # Recopilar datos del formulario
-        nombre = request.form.get('nombre').strip()
-        primer_apellido = request.form.get('primer_apellido').strip()
-        segundo_apellido = request.form.get('segundo_apellido').strip()
-        sexo = request.form.get('sexo')
-        rfc = request.form.get('rfc')
-        email = request.form.get('email')
-        username = request.form.get('username').strip()
-        password = request.form.get('password').strip()
-        rol_id = request.form.get('rol_id')
-             
-        
-        # Validaciones básicas
+        nombre = _get_field('nombre')
+        primer_apellido = _get_field('primer_apellido')
+        segundo_apellido = _get_field('segundo_apellido')
+        email = _get_field('email').lower()
+        username = _get_field('username')
+        password = _get_field('password')
+        rol_id = _get_field('rol_id')
+        activo = 1 if request.form.get('activo') else 0
+
         if not (nombre and primer_apellido and email and username and password and rol_id):
             flash('Por favor, completa todos los campos obligatorios.', 'danger')
             return redirect(url_for('admin.crear_usuario'))
-        
 
-        # Validar unicidad de username y correo
+        cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
         try:
-            cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-            cursor.execute("SELECT * FROM user WHERE username = %s", (username,))
-            if cursor.fetchone():
-                flash('El nombre de usuario ya está en uso. Por favor, elige otro.', 'danger')
+            cursor.execute(
+                "SELECT id, username, email FROM user WHERE username = %s OR email = %s",
+                (username, email)
+            )
+            existente = cursor.fetchone()
+            if existente:
+                if existente['username'] == username:
+                    flash('El nombre de usuario ya está en uso.', 'danger')
+                else:
+                    flash('El correo electrónico ya está registrado.', 'danger')
                 return redirect(url_for('admin.crear_usuario'))
-            
-            
-            # Hashear la contraseña
-            hashed_password = generate_password_hash(password, method='pbkdf2:sha256', salt_length=8)
-            
-            # Insertar el nuevo usuario en la base de datos
+
+            hashed_password = generate_password_hash(
+                password, method='pbkdf2:sha256', salt_length=16
+            )
+
             cursor.execute("""
                 INSERT INTO user
-                (nombre, primer_apellido, segundo_apellido, sexo, rfc, email, username, password, rol_id, nombre_oculto)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    (nombre, primer_apellido, segundo_apellido, email, username, password, rol_id, activo)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 nombre,
                 primer_apellido,
                 segundo_apellido,
-                sexo,
-                rfc,
                 email,
                 username,
                 hashed_password,
-                rol_id,
-                password  # Activo por defecto
+                int(rol_id),
+                activo
             ))
-            
-            
             mysql.connection.commit()
             flash('Usuario registrado exitosamente.', 'success')
-            return redirect(url_for('admin.crear_usuario'))
-        
         except Exception as e:
             mysql.connection.rollback()
             current_app.logger.error(f'Error al registrar usuario: {e}')
-            flash(f'Error al registrar usuario: {e}', 'danger')
+            flash('Error al registrar usuario.', 'danger')
+        finally:
+            cursor.close()
+
+        return redirect(url_for('admin.crear_usuario'))
+
+    # GET: listar usuarios
+    cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    try:
+        cursor.execute("SELECT * FROM user ORDER BY id DESC")
+        usuarios = cursor.fetchall()
+    except Exception as e:
+        current_app.logger.error(f'Error al obtener lista de usuarios: {e}')
+        usuarios = []
+    finally:
+        cursor.close()
+
+    return render_template('admin/crear_usuario.html', usuarios=usuarios, roles=ROLES)
+
+
+# ------------------------------
+# EDITAR USUARIO
+# ------------------------------
+@admin.route('/usuarios/editar/<int:id>', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def editar_usuario(id):
+    cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    try:
+        cursor.execute("SELECT * FROM user WHERE id = %s", (id,))
+        usuario = cursor.fetchone()
+        if not usuario:
+            flash('El usuario no existe.', 'warning')
             return redirect(url_for('admin.crear_usuario'))
-        finally:
-            cursor.close()
-    
-    else:
-               
-        # Obtener la lista de usuarios para la tabla
-        cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
-        try:
-            cursor.execute("""
-                SELECT u.* 
-                     
-                FROM user u
-               
-                ORDER BY u.id DESC
-            """)
-            usuarios = cursor.fetchall()
-        except Exception as e:
-            current_app.logger.error(f'Error al obtener lista de usuario: {e}')
-            usuarios = []
-        finally:
-            cursor.close()
-        
-        # Obtener los roles (tipo_rol) disponibles (debes tener una tabla de roles o definirlos)
-        # Por simplicidad, este ejemplo asume que tienes roles definidos numéricamente
-        roles = [
-            {'id': 1, 'nombre': 'Usuario'},
-            {'id': 2, 'nombre': 'Secretaria'},
-            {'id': 3, 'nombre': 'Jefe Departamento'},
-            {'id': 4, 'nombre': 'Director'},
-            {'id': 5, 'nombre': 'Director General'},
-            {'id': 6, 'nombre': 'Administrador'}
 
-            # Añade más roles según tu aplicación
-        ]
-        
-        return render_template('admin/crear_usuario.html',  usuarios=usuarios, roles=roles)
-    
+        if request.method == 'POST':
+            nombre = _get_field('nombre')
+            primer_apellido = _get_field('primer_apellido')
+            segundo_apellido = _get_field('segundo_apellido')
+            email = _get_field('email').lower()
+            username = _get_field('username')
+            password = _get_field('password')  # Opcional al editar
+            rol_id = _get_field('rol_id')
+            activo = 1 if request.form.get('activo') else 0
 
-#********************* ELIMINAR USUARIO ************************
+            if not (nombre and primer_apellido and email and username and rol_id):
+                flash('Por favor, completa todos los campos obligatorios.', 'danger')
+                return redirect(url_for('admin.editar_usuario', id=id))
+
+            if id == current_user.id and activo == 0:
+                flash('No puedes desactivar tu propio usuario.', 'warning')
+                return redirect(url_for('admin.editar_usuario', id=id))
+
+            cursor.execute(
+                "SELECT id, username, email FROM user WHERE (username = %s OR email = %s) AND id != %s",
+                (username, email, id)
+            )
+            duplicado = cursor.fetchone()
+            if duplicado:
+                if duplicado['username'] == username:
+                    flash('Ese nombre de usuario ya pertenece a otro usuario.', 'danger')
+                else:
+                    flash('Ese correo electrónico ya pertenece a otro usuario.', 'danger')
+                return redirect(url_for('admin.editar_usuario', id=id))
+
+            if password:
+                hashed_password = generate_password_hash(
+                    password, method='pbkdf2:sha256', salt_length=16
+                )
+                cursor.execute("""
+                    UPDATE user
+                    SET nombre = %s,
+                        primer_apellido = %s,
+                        segundo_apellido = %s,
+                        email = %s,
+                        username = %s,
+                        password = %s,
+                        rol_id = %s,
+                        activo = %s
+                    WHERE id = %s
+                """, (
+                    nombre, primer_apellido, segundo_apellido,
+                    email, username, hashed_password, int(rol_id), activo, id
+                ))
+            else:
+                cursor.execute("""
+                    UPDATE user
+                    SET nombre = %s,
+                        primer_apellido = %s,
+                        segundo_apellido = %s,
+                        email = %s,
+                        username = %s,
+                        rol_id = %s,
+                        activo = %s
+                    WHERE id = %s
+                """, (
+                    nombre, primer_apellido, segundo_apellido,
+                    email, username, int(rol_id), activo, id
+                ))
+
+            mysql.connection.commit()
+            flash('Usuario actualizado exitosamente.', 'success')
+            return redirect(url_for('admin.crear_usuario'))
+
+        return render_template('admin/editar_usuario.html', usuario=usuario, roles=ROLES)
+
+    except Exception as e:
+        mysql.connection.rollback()
+        current_app.logger.error(f'Error al editar usuario {id}: {e}')
+        flash('Error al actualizar el usuario.', 'danger')
+        return redirect(url_for('admin.crear_usuario'))
+    finally:
+        cursor.close()
+
+
+# ------------------------------
+# ACTIVAR / DESACTIVAR (CHECKLIST / TOGGLE)
+# ------------------------------
+@admin.route('/usuarios/toggle_activo/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def toggle_activo_usuario(id):
+    if id == current_user.id:
+        flash('No puedes desactivar tu propia cuenta.', 'warning')
+        return redirect(url_for('admin.crear_usuario'))
+
+    nuevo_estado = 1 if request.form.get('activo') else 0
+
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("UPDATE user SET activo = %s WHERE id = %s", (nuevo_estado, id))
+        mysql.connection.commit()
+        estado_texto = 'activado' if nuevo_estado == 1 else 'desactivado'
+        flash(f'Usuario {estado_texto} correctamente.', 'success')
+    except Exception as e:
+        mysql.connection.rollback()
+        current_app.logger.error(f'Error al cambiar estado del usuario {id}: {e}')
+        flash('No se pudo actualizar el estado del usuario.', 'danger')
+    finally:
+        cursor.close()
+
+    return redirect(url_for('admin.crear_usuario'))
+
+
+# ------------------------------
+# ELIMINAR USUARIO
+# ------------------------------
 @admin.route('/eliminar_usuario/<int:id>', methods=['POST'])
 @login_required
+@admin_required
 def eliminar_usuario(id):
+    if id == current_user.id:
+        flash('No puedes eliminar tu propio usuario.', 'warning')
+        return redirect(url_for('admin.crear_usuario'))
+
+    cursor = mysql.connection.cursor()
     try:
-        # Verificar si el usuario está asignado en la tabla de asignaciones
-        cursor = mysql.connection.cursor()
-        
         cursor.execute("DELETE FROM user WHERE id = %s", (id,))
         mysql.connection.commit()
         flash('Usuario eliminado exitosamente.', 'success')
-    
     except Exception as e:
         mysql.connection.rollback()
         current_app.logger.error(f'Error al eliminar usuario {id}: {e}')
         flash('Hubo un error al eliminar el usuario.', 'danger')
     finally:
         cursor.close()
-    
+
     return redirect(url_for('admin.crear_usuario'))
+
+
     
 ALLOWED_EXTENSIONS = {'zip'}
-
 def archivo_permitido(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
