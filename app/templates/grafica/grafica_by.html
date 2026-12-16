@@ -2090,6 +2090,11 @@
       if (val) params.append("clues[]", val);
     });
 
+    console.log("UNIDADES PARA DESCARGA:", unidadesSeleccion, {
+      size: typeof unidadesSeleccionadas !== "undefined" ? unidadesSeleccionadas.size : "no existe",
+      totalUnidadesLen: typeof todasUnidades !== "undefined" ? todasUnidades.length : "no existe"
+    });
+
     // =========================
     // INDICADORES SELECCIONADOS
     // =========================
