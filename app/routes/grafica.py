@@ -759,14 +759,15 @@ def indicadores():
     # ==========================================================
     # PARÁMETROS
     # ==========================================================
-    print("ARGS RECIBIDOS:", request.args.to_dict(flat=False))
-
+    
     raw_unidades = (
         request.args.getlist("clues[]")
         or request.args.getlist("clues")
         or request.args.getlist("unidades[]")
         or request.args.getlist("unidades")
         or request.args.getlist("unidad")
+        or request.args.getlist("pistas[]")
+        or request.args.getlist("pistas")
     )
 
     for key in request.args.keys():
