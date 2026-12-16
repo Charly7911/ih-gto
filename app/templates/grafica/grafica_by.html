@@ -2071,12 +2071,19 @@
     // =========================
     // UNIDADES
     // =========================
-    const unidadesSeleccion =
-      typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0
-        ? Array.from(unidadesSeleccionadas)
-        : typeof todasUnidades !== "undefined"
-          ? todasUnidades.map((u) => u.clues || u.id || u)
-          : [];
+    let unidadesSeleccion = [];
+
+    if (typeof unidadesSeleccionadas !== "undefined" && unidadesSeleccionadas.size > 0) {
+      unidadesSeleccion = Array.from(unidadesSeleccionadas);
+    } else {
+      // Si hay un selector o variable de una sola unidad activa, úsala primero
+      const selectUnidad = document.getElementById("clues") || document.getElementById("unidad");
+      if (selectUnidad && selectUnidad.value && selectUnidad.value !== "TODAS") {
+        unidadesSeleccion = [selectUnidad.value];
+      } else if (typeof todasUnidades !== "undefined") {
+        unidadesSeleccion = todasUnidades.map((u) => u.clues || u.id || u);
+      }
+    }
 
     unidadesSeleccion.forEach((u) => {
       const val = typeof u === "object" ? u.clues || u.value || u.id : u;
