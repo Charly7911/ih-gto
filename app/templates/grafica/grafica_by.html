@@ -393,55 +393,54 @@
   }
 
 
+  window.EQUIPO_MEDICO_SET = window.EQUIPO_MEDICO_SET || new Set([
+  "arco_c_analogo", "arco_c_digital", "bascula_estadimetro", "bascula_bebe",
+  "camilla_radiotransp", "cardiotocografo", "carro_rojo_reanim", "cuna_calor_rad",
+  "cuna_calor_rad_foto", "defibrilador_monit", "ecocardiografo", "electrocardiografo",
+  "estuche_diag", "incubadora_fototer", "incubadora_trasl", "incubadora_cuidados",
+  "lampara_quirurgica_doble", "lampara_quir_port", "lampara_quir_senc", "mesa_quir_obs",
+  "mesa_exploracion", "mesa_quir_gral", "microscopio_rutina", "monitor_radiacion",
+  "monitor_signos_vit_avanz", "monitor_signos_neo", "monitor_signos_bas", "monitor_traslado",
+  "monitor_signos_int", "monitor_signos_vit_neona", "monitor_anestesia", "negatoscopio",
+  "refrige_lab", "sierra_yesos", "ultrasonido_diag", "unidad_anestesia_bas",
+  "ultrasonido_terap", "unidad_dental", "unidad_rx_analogo", "unidad_rx_dental",
+  "unidad_rx_digital", "unidad_rx_port_ana", "unidad_rx_port_dig", "fluoroscopio_dig",
+  "fluoroscopio_dig_analog", "mastografo_digital", "mastografo_estereo",
+  "mastografo_estereo_tomosin", "microscopio_cirugia", "resonancia_mag",
+  "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64"
+]);
+
+const esEquipoMedico = (ind) =>
+  Boolean(window.EQUIPO_MEDICO_SET && window.EQUIPO_MEDICO_SET.has(norm(ind)));
+  
+
   function sincronizarMesesUIConDatos(data) {
     if (!Array.isArray(data) || data.length === 0) return;
 
-    // 🟢 1. REVISAR AÑOS SELECCIONADOS (DOM Y RESPUESTA JSON)
     const aniosChecked = Array.from(document.querySelectorAll(".anio-check:checked")).map((el) => Number(el.value));
     const aniosEnDatos = Array.from(new Set(data.map((d) => Number(d.anio))));
     const todosLosAnios = Array.from(new Set([...aniosChecked, ...aniosEnDatos]));
 
-    const anioActualSistema = new Date().getFullYear(); // 2026
-
-    // Si hay seleccionado al menos un año anterior (ej. 2025) o múltiples años
+    const anioActualSistema = new Date().getFullYear();
     const tieneAnioHistorico = todosLosAnios.some((a) => a < anioActualSistema);
 
     if (tieneAnioHistorico || todosLosAnios.length > 1) {
-      // Force 12 meses completos para años cerrados como 2025
       window.ultimoLimiteMesDetectado = 12;
       if (typeof window.renderizarMesesGrafica === "function") {
         window.renderizarMesesGrafica(12);
       }
-      return; // ⛔ Se detiene aquí para no recortar la UI
+      return;
     }
 
-    // Set de indicadores estáticos de equipo médico
-    const equipoMedicoSet = new Set([
-      "arco_c_analogo", "arco_c_digital", "bascula_estadimetro", "bascula_bebe",
-      "camilla_radiotransp", "cardiotocografo", "carro_rojo_reanim", "cuna_calor_rad",
-      "cuna_calor_rad_foto", "defibrilador_monit", "ecocardiografo", "electrocardiografo",
-      "estuche_diag", "incubadora_fototer", "incubadora_trasl", "incubadora_cuidados",
-      "lampara_quirurgica_doble", "lampara_quir_port", "lampara_quir_senc", "mesa_quir_obs",
-      "mesa_exploracion", "mesa_quir_gral", "microscopio_rutina", "monitor_radiacion",
-      "monitor_signos_vit_avanz", "monitor_signos_neo", "monitor_signos_bas", "monitor_traslado",
-      "monitor_signos_int", "monitor_signos_vit_neona", "monitor_anestesia", "negatoscopio",
-      "refrige_lab", "sierra_yesos", "ultrasonido_diag", "unidad_anestesia_bas",
-      "ultrasonido_terap", "unidad_dental", "unidad_rx_analogo", "unidad_rx_dental",
-      "unidad_rx_digital", "unidad_rx_port_ana", "unidad_rx_port_dig", "fluoroscopio_dig",
-      "fluoroscopio_dig_analog", "mastografo_digital", "mastografo_estereo",
-      "mastografo_estereo_tomosin", "microscopio_cirugia", "resonancia_mag",
-      "tomografo_128", "tomografo_16", "tomografo_32", "tomografo_64"
-    ]);
+    const equipoMedicoSet = window.EQUIPO_MEDICO_SET;
 
-    // 2. Filtrar únicamente los datos dinámicos/operativos
     const datosDinamicos = data.filter(
-      (d) => !equipoMedicoSet.has((d.indicador || "").toLowerCase())
+      (d) => !equipoMedicoSet.has(String(d.indicador || "").trim().toLowerCase())
     );
 
     let limiteMesDetectado = null;
 
     if (datosDinamicos.length > 0) {
-      // 3. Si hay indicadores dinámicos, calculamos el mes máximo real (ej. 9 para Septiembre en 2026)
       const mesesConDatos = datosDinamicos
         .filter((d) => Number(d.valor || 0) > 0 && Number(d.mes) >= 1 && Number(d.mes) <= 12)
         .map((d) => Number(d.mes));
@@ -452,7 +451,6 @@
       }
     }
 
-    // 4. Si SOLO se cargó Equipo Médico (datosDinamicos está vacío):
     if (!limiteMesDetectado) {
       if (window.ultimoLimiteMesDetectado) {
         limiteMesDetectado = window.ultimoLimiteMesDetectado;
@@ -462,7 +460,6 @@
       }
     }
 
-    // 5. Renderizar los badges de meses en la interfaz con el límite dinámico correcto
     if (typeof window.renderizarMesesGrafica === "function") {
       window.renderizarMesesGrafica(limiteMesDetectado);
     }
@@ -1333,7 +1330,7 @@
 
 
   function renderGrafica(data, desglosarPorUnidadesOverride = null) {
-    // 🛡️ Guardacostas para data
+    // Guardacostas para data
     if (!data && window.ultimoDataRecibido) {
       data = window.ultimoDataRecibido;
     }
@@ -1349,6 +1346,9 @@
         .toLowerCase()
         .trim()
         .replace(/\s+/g, "_");
+
+    const esEquipoMedico = (ind) =>
+      Boolean(window.EQUIPO_MEDICO_SET && window.EQUIPO_MEDICO_SET.has(norm(ind)));
 
     // 1. Detección del switch "Unidades"
     const swUnidades = document.getElementById("switchUnidades");
@@ -1389,17 +1389,17 @@
     let datosGrafica = data;
 
     // Descartar insumos secundarios si hay indicadores seleccionados explícitamente
-    const indsSeleccionados = Array.from(window.indicadoresSeleccionados || []).map(i => norm(i));
+    const indsSeleccionados = Array.from(window.indicadoresSeleccionados || []).map((i) => norm(i));
 
     if (indsSeleccionados.length > 0) {
       datosGrafica = data.filter((d) => {
         const indReg = norm(d.indicador);
-        return indsSeleccionados.some(iSel => indReg === iSel || indReg.includes(iSel));
+        return indsSeleccionados.some((iSel) => indReg === iSel || indReg.includes(iSel));
       });
     }
 
     // Filtrar registros de unidades (Modo Individual vs Grupo/Acumulado)
-    const esModoIndividual = datosGrafica.some(d =>
+    const esModoIndividual = datosGrafica.some((d) =>
       d.clues &&
       d.clues.toUpperCase() !== "TOTAL" &&
       !d.clues.toUpperCase().startsWith("GRUPO_")
@@ -1434,7 +1434,7 @@
       mesesBase = mesesSeleccionados;
       etiquetasX = mesesBase.map((m) => mesesLabels[m - 1]);
     } else {
-      const aniosDOM = Array.from(document.querySelectorAll(".anio-check:checked")).map(el => String(el.value));
+      const aniosDOM = Array.from(document.querySelectorAll(".anio-check:checked")).map((el) => String(el.value));
       const aniosDatos = Array.from(new Set(datosGrafica.map((d) => String(d.anio))));
       const todosLosAnios = Array.from(new Set([...aniosDOM, ...aniosDatos]));
 
@@ -1485,6 +1485,7 @@
     // =========================================================
     const datasets = combos.flatMap((c, comboIndex) => {
       const [indicadorNom, anioNom, idEntidad, nombreMostrar] = c.split("|||");
+      const indicadorEsEquipo = esEquipoMedico(indicadorNom);
       let valores = [];
 
       if (!esVistaAnual) {
@@ -1498,11 +1499,19 @@
         });
 
         const mapaMeses = {};
-        registros.forEach((r) => {
-          const m = Number(r.mes);
-          const val = Number(r.valor || 0);
-          mapaMeses[m] = (mapaMeses[m] || 0) + val;
-        });
+        if (indicadorEsEquipo) {
+          // Equipo médico: asigna el valor puntual de cada mes sin sumar meses previos
+          registros.forEach((r) => {
+            const m = Number(r.mes);
+            mapaMeses[m] = Number(r.valor || 0);
+          });
+        } else {
+          registros.forEach((r) => {
+            const m = Number(r.mes);
+            const val = Number(r.valor || 0);
+            mapaMeses[m] = (mapaMeses[m] || 0) + val;
+          });
+        }
 
         valores = mesesBase.map((m) => (m in mapaMeses ? mapaMeses[m] : 0));
       } else {
@@ -1515,10 +1524,14 @@
 
         let totalAnual = 0;
         if (registros.length > 0) {
-          const regConsolidado = registros.find(r => Number(r.mes) === 13 || str(r.clues).toUpperCase() === "TOTAL");
+          const regConsolidado = registros.find((r) => Number(r.mes) === 13 || str(r.clues).toUpperCase() === "TOTAL");
 
           if (regConsolidado) {
             totalAnual = Number(regConsolidado.valor || 0);
+          } else if (indicadorEsEquipo) {
+            // Equipo médico: usa el último valor registrado del año en vez de sumar todos los meses
+            const ordenados = [...registros].sort((a, b) => Number(a.mes) - Number(b.mes));
+            totalAnual = Number(ordenados[ordenados.length - 1]?.valor || 0);
           } else if (esIndicadorRazon(indicadorNom)) {
             totalAnual = registros.reduce((acc, r) => acc + Number(r.valor || 0), 0) / registros.length;
           } else {
@@ -1685,14 +1698,14 @@
         const cardDiv = document.createElement("div");
         cardDiv.className = "tarjeta-subgrafica mb-3 p-3 border rounded bg-white shadow-sm w-100";
         cardDiv.innerHTML = `
-                <h6 class="fw-bold text-primary mb-2 border-bottom pb-2" style="font-size: 12px; text-transform: uppercase;">
-                    🏥 Unidad: ${nombreUnidadKey}
-                </h6>
-                <div style="height: clamp(220px, 30vh, 300px); position: relative;" class="w-100">
-                    <canvas id="grafica_unidad_${index}"></canvas>
-                </div>
-                <div id="leyenda_unidad_${index}" class="mt-2"></div>
-            `;
+        <h6 class="fw-bold text-primary mb-2 border-bottom pb-2" style="font-size: 12px; text-transform: uppercase;">
+          🏥 Unidad: ${nombreUnidadKey}
+        </h6>
+        <div style="height: clamp(220px, 30vh, 300px); position: relative;" class="w-100">
+          <canvas id="grafica_unidad_${index}"></canvas>
+        </div>
+        <div id="leyenda_unidad_${index}" class="mt-2"></div>
+      `;
         contenedor.appendChild(cardDiv);
 
         const canvasSub = document.getElementById(`grafica_unidad_${index}`);
@@ -1713,7 +1726,7 @@
         }
       });
 
-      return; // Salir de la función al terminar las gráficas por unidad
+      return;
     }
 
     // ===================================================
@@ -1721,11 +1734,11 @@
     // ===================================================
     if (modoVistaSeleccionado === "combinada") {
       contenedor.innerHTML = `
-            <div class="grafica-container w-100" style="position: relative; height: clamp(220px, 32vh, 340px);">
-                <canvas id="grafica"></canvas>
-            </div>
-            <div id="leyendaPersonalizada" class="mt-2 w-100"></div>
-        `;
+      <div class="grafica-container w-100" style="position: relative; height: clamp(220px, 32vh, 340px);">
+        <canvas id="grafica"></canvas>
+      </div>
+      <div id="leyendaPersonalizada" class="mt-2 w-100"></div>
+    `;
 
       const canvas = document.getElementById("grafica");
       const ctx = canvas.getContext("2d");
@@ -1767,14 +1780,14 @@
         const cardDiv = document.createElement("div");
         cardDiv.className = "tarjeta-subgrafica mb-3 p-3 border rounded bg-white shadow-sm w-100";
         cardDiv.innerHTML = `
-                <h6 class="fw-bold text-primary mb-2 border-bottom pb-2" style="font-size: 12px; text-transform: uppercase;">
-                    📊 Indicador: ${nombreInd}
-                </h6>
-                <div style="height: clamp(220px, 30vh, 300px); position: relative;" class="w-100">
-                    <canvas id="grafica_sub_${index}"></canvas>
-                </div>
-                <div id="leyenda_sub_${index}" class="mt-2"></div>
-            `;
+        <h6 class="fw-bold text-primary mb-2 border-bottom pb-2" style="font-size: 12px; text-transform: uppercase;">
+          📊 Indicador: ${nombreInd}
+        </h6>
+        <div style="height: clamp(220px, 30vh, 300px); position: relative;" class="w-100">
+          <canvas id="grafica_sub_${index}"></canvas>
+        </div>
+        <div id="leyenda_sub_${index}" class="mt-2"></div>
+      `;
         contenedor.appendChild(cardDiv);
 
         const canvasSub = document.getElementById(`grafica_sub_${index}`);
@@ -2171,7 +2184,7 @@
 
     const matriz = {};
     const str = (val) => (val || "").toString();
-    
+
 
     filas.forEach((d) => {
       const cluesRaw = str(d.clues).trim().toUpperCase();
