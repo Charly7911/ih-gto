@@ -34,25 +34,27 @@
             </div>
         </div>
 
-        <!-- FECHAS DE CORTE (SEUL / SIS) DESDE CONTROL ANUAL -->
-        <div
-            class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white border rounded-3 px-3 py-2 shadow-sm">
-            <div class="d-flex align-items-center gap-2 small text-secondary fw-semibold">
-                <i class="bi bi-calendar-check text-primary"></i>
-                <span>Fechas de corte:</span>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-3">
-                <div class="d-flex align-items-center gap-1 small" id="panel-seul-corte">
-                    <strong class="text-primary">SEUL (Egresos / Urgencias):</strong>
-                    <span id="panel-seul-meta" class="text-muted"
-                        data-control='{{ (control_anual_seul if control_anual_seul is defined else (control_anual if control_anual is defined else none)) | tojson | safe }}'></span>
+        <!-- FECHAS DE CORTE (SEUL / SIS) -->
+        <div class="container-fluid px-4 mb-3">
+            <div
+                class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white border rounded-3 px-3 py-2 shadow-sm">
+                <div class="d-flex align-items-center gap-2 small text-secondary fw-semibold">
+                    <i class="bi bi-calendar-check text-primary"></i>
+                    <span>Fechas de corte:</span>
                 </div>
 
-                <div class="d-flex align-items-center gap-1 small" id="panel-sis-corte">
-                    <strong class="text-success">SIS:</strong>
-                    <span id="panel-sis-meta" class="text-muted"
-                        data-control='{{ (control_anual_sis if control_anual_sis is defined else (control_anual if control_anual is defined else none)) | tojson | safe }}'></span>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-1 small" id="panel-seul-corte">
+                        <strong class="text-primary">SEUL (Egresos / Urgencias):</strong>
+                        <span id="panel-seul-meta" class="text-muted"
+                            data-control='{{ (control_anual_seul if control_anual_seul is defined else (control_anual if control_anual is defined else none)) | tojson | safe }}'></span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-1 small" id="panel-sis-corte">
+                        <strong class="text-success">SIS:</strong>
+                        <span id="panel-sis-meta" class="text-muted"
+                            data-control='{{ (control_anual_sis if control_anual_sis is defined else (control_anual if control_anual is defined else none)) | tojson | safe }}'></span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -371,28 +373,82 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-
+        // 1. Ocultar alertas automáticamente tras 5 segundos
         setTimeout(function () {
-
             document.querySelectorAll('.alert').forEach(function (alerta) {
-
                 alerta.classList.remove('show');
-
                 setTimeout(function () {
                     alerta.remove();
                 }, 300);
-
             });
-
         }, 5000);
 
+        // 2. Pintar fechas de corte (SEUL y SIS) desde data-control
+        function formatearFechaCortoES(fechaStr) {
+            if (typeof formatearFechaES === "function") {
+                return formatearFechaES(fechaStr);
+            }
+            if (!fechaStr) return "";
+            const fecha = new Date(fechaStr);
+            if (Number.isNaN(fecha.getTime())) return String(fechaStr);
+            return fecha.toLocaleDateString("es-MX", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric"
+            });
+        }
+
+        function seleccionarRegistroCorte(lista) {
+            if (!Array.isArray(lista) || lista.length === 0) return null;
+
+            const anioActual = new Date().getFullYear();
+            const registroActual = lista.find((r) => Number(r.anio) === anioActual);
+            if (registroActual) return registroActual;
+
+            const ordenados = [...lista].sort((a, b) => Number(b.anio || 0) - Number(a.anio || 0));
+            return ordenados[0] || null;
+        }
+
+        function actualizarMetaCorte(spanId) {
+            const meta = document.getElementById(spanId);
+            if (!meta) return;
+
+            let registros = [];
+            if (meta.dataset.control) {
+                try {
+                    const parsed = JSON.parse(meta.dataset.control);
+                    registros = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+                } catch (e) {
+                    console.error(`Error al parsear ${spanId} data-control:`, e);
+                }
+            }
+
+            const reg = seleccionarRegistroCorte(registros);
+            if (!reg) {
+                meta.textContent = "Sin registro";
+                return;
+            }
+
+            const inicio = reg.estatus_inicio || "";
+            const fechaAct = formatearFechaCortoES(reg.fecha_actualizacion);
+            const estatus = reg.estatus || "";
+            const anioTxt = reg.anio ? `(${reg.anio}) ` : "";
+
+            const rango = inicio && fechaAct
+                ? `${inicio} al ${fechaAct}`
+                : (fechaAct || inicio);
+
+            const textoFinal = [rango, estatus].filter(Boolean).join(" · ");
+            meta.textContent = textoFinal ? `${anioTxt}${textoFinal}` : "Sin fecha de corte";
+        }
+
+        actualizarMetaCorte("panel-seul-meta");
+        actualizarMetaCorte("panel-sis-meta");
     });
 </script>
 <script>
     (function () {
-
         document.addEventListener("DOMContentLoaded", function () {
-
             const mostrarLogin = document.body.dataset.login === "true";
 
             if (!mostrarLogin) {
@@ -402,14 +458,10 @@
             const modalElement = document.getElementById('modalBienvenida');
 
             if (modalElement && typeof bootstrap !== 'undefined') {
-
                 const miModal = new bootstrap.Modal(modalElement);
                 miModal.show();
-
             }
-
         });
-
     })();
 </script>
 
