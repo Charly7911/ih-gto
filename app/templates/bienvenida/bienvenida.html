@@ -385,12 +385,30 @@
 
         // 2. Pintar fechas de corte (SEUL y SIS) desde data-control
         function formatearFechaCortoES(fechaStr) {
-            if (typeof formatearFechaES === "function") {
-                return formatearFechaES(fechaStr);
-            }
             if (!fechaStr) return "";
-            const fecha = new Date(fechaStr);
-            if (Number.isNaN(fecha.getTime())) return String(fechaStr);
+            if (fechaStr instanceof Date) {
+                if (Number.isNaN(fechaStr.getTime())) return "";
+                const d = String(fechaStr.getDate()).padStart(2, "0");
+                const m = String(fechaStr.getMonth() + 1).padStart(2, "0");
+                const y = fechaStr.getFullYear();
+                return `${d}/${m}/${y}`;
+            }
+
+            const texto = String(fechaStr).trim();
+            // Si ya viene como DD/MM/YYYY, devolverla tal cual
+            if (/^\d{2}\/\d{2}\/\d{4}$/.test(texto)) {
+                return texto;
+            }
+
+            // Extraer YYYY-MM-DD (funciona con "2026-12-15" y con "2026-12-15T00:00:00")
+            const matchISO = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (matchISO) {
+                const [, anio, mes, dia] = matchISO;
+                return `${dia}/${mes}/${anio}`;
+            }
+
+            const fecha = new Date(texto);
+            if (Number.isNaN(fecha.getTime())) return texto;
             return fecha.toLocaleDateString("es-MX", {
                 day: "2-digit",
                 month: "2-digit",
