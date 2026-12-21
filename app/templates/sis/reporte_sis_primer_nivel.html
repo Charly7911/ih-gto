@@ -1458,8 +1458,10 @@
 
 
     function renderGraficaTemporal(data = datosGraficaTemporal) {
-        // Mantener la referencia de datos sin perder el objeto original
-        const datosFuente = window.datosFiltradosSis || data;
+        // Priorizar data (datosGraficaTemporal filtrada) sobre cualquier global sin filtrar
+        let datosFuente = Array.isArray(data) && data.length > 0
+            ? data
+            : (Array.isArray(datosGraficaTemporal) ? datosGraficaTemporal : (window.datosFiltradosSis || []));
 
         const modulo = document.getElementById("filtroSisDetalle")?.value || "consultas";
         const tipoVista = document.getElementById("selectTipoVistaTemporal")?.value || "mes";
@@ -1476,6 +1478,23 @@
         if (typeof hayVariablesSeleccionadas === "function" && !hayVariablesSeleccionadas()) return;
         if (!datosFuente || datosFuente.length === 0) return;
 
+        // Filtro defensivo por códigos marcados en el árbol (cuando el registro trae código)
+        const codigosMarcados = new Set(
+            Array.from(document.querySelectorAll('.chk-subvar:checked'))
+                .map(chk => String(chk.value || "").trim().toUpperCase())
+                .filter(Boolean)
+        );
+
+        if (codigosMarcados.size > 0) {
+            const filtradosPorCodigo = datosFuente.filter(r => {
+                const cod = String(r.codigo || r.cve_variable || r.variable || r.id_variable || "").trim().toUpperCase();
+                return cod === "" || codigosMarcados.has(cod);
+            });
+            if (filtradosPorCodigo.length > 0) {
+                datosFuente = filtradosPorCodigo;
+            }
+        }
+
         const paletaColores = [
             '#2b5c8f', '#d9534f', '#20c997', '#f0ad4e', '#6f42c1',
             '#e83e8c', '#17a2b8', '#fd7e14', '#6c757d', '#343a40'
@@ -1487,7 +1506,6 @@
             'orientacion_lac_des_obe', 'orientacion_eda_ira', 'comodin'
         ];
 
-        // 🟢 Obtener valor del registro
         const obtenerValorRegistro = (r) => {
             if (r.comodin !== undefined || r.valor !== undefined || r.total !== undefined) {
                 const valDirecto = Number(r.comodin ?? r.valor ?? r.total ?? r.suma ?? 0);
@@ -1495,65 +1513,74 @@
             }
             if (modulo === "todas") {
                 let sumaCampos = 0;
-                camposApartados.forEach(c => { sumaCampos += Number(r[c]) || 0; });
+                for (const c of camposApartados) {
+                    sumaCampos += Number(r[c]) || 0;
+                }
                 return sumaCampos > 0 ? sumaCampos : Number(r.total || r.valor || r.suma || 0);
             }
             return Number(r[modulo]) || Number(r.comodin) || Number(r.total) || Number(r.valor) || 0;
         };
 
-        // 🟢 Helper único para nombrar las series EXACTAMENTE IGUAL en Mensual y Anual
-        const obtenerNombreSerie = (r) => {
+        // Desagrega por variable seleccionada (código + nombre/apartado)
+        const obtenerNombreSerieVariable = (r) => {
+            const cod = String(r.codigo || r.cve_variable || r.variable || "").trim();
+            const descVar = String(r.descripcion_variable || r.subvariable || r.concepto || "").trim();
             const numAp = r.id_apartado || r.apartado || r.num_apartado;
-            const descAp = r.descripcion_apartado || r.subvariable || r.variable || (r.comodin ? "Variables Adicionales" : (numAp ? `Apartado ${numAp}` : 'Sin Clasificar'));
+            const descAp = String(r.descripcion_apartado || (numAp ? `Apartado ${numAp}` : "Sin Clasificar")).trim();
+
+            if (cod && descVar && descVar.toUpperCase() !== cod.toUpperCase()) {
+                return `${cod} - ${descVar}`;
+            }
+            if (cod) {
+                return `${cod} (${descAp})`;
+            }
             return numAp && !descAp.includes(`Apt. ${numAp}`) ? `${descAp} (Apt. ${numAp})` : descAp;
         };
 
         let labels = [];
         let datasets = [];
-        const mesesNombres = { 1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun", 7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic" };
+        const mesesNombres = {
+            1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun",
+            7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"
+        };
 
-        // 🟢 MODO DESGLOSADO POR APARTADO
         if (modoDesglose === "por_apartado") {
-
-            // --- VISTA ANUAL ---
             if (tipoVista === 'anio') {
-                const apartadosAnual = {};
+                const variablesAnual = {};
 
-                datosFuente.forEach(r => {
+                for (const r of datosFuente) {
                     const val = obtenerValorRegistro(r);
-                    if (val <= 0) return;
+                    if (val <= 0) continue;
 
-                    const nombreSerie = obtenerNombreSerie(r);
+                    const nombreSerie = obtenerNombreSerieVariable(r);
                     const anio = r.anio || r.año || '';
                     const clave = anio ? `${nombreSerie} (${anio})` : nombreSerie;
 
-                    apartadosAnual[clave] = (apartadosAnual[clave] || 0) + val;
-                });
+                    variablesAnual[clave] = (variablesAnual[clave] || 0) + val;
+                }
 
-                labels = Object.keys(apartadosAnual);
-                const valores = labels.map(k => Math.round(apartadosAnual[k]));
+                labels = Object.keys(variablesAnual);
+                const valores = labels.map(k => Math.round(variablesAnual[k]));
 
                 if (valores.length > 0) {
                     datasets = [{
-                        label: 'Total por Apartado',
+                        label: 'Total por Variable',
                         data: valores,
                         backgroundColor: labels.map((_, i) => paletaColores[i % paletaColores.length])
                     }];
                 }
-            }
-            // --- VISTA MENSUAL ---
-            else {
+            } else {
                 labels = Object.values(mesesNombres);
                 const seriesMap = {};
 
-                datosFuente.forEach(r => {
+                for (const r of datosFuente) {
                     const mesNum = Number(r.mes);
-                    if (!mesNum || mesNum < 1 || mesNum > 12) return;
+                    if (!mesNum || mesNum < 1 || mesNum > 12) continue;
 
                     const val = obtenerValorRegistro(r);
-                    if (val <= 0) return;
+                    if (val <= 0) continue;
 
-                    const nombreSerie = obtenerNombreSerie(r);
+                    const nombreSerie = obtenerNombreSerieVariable(r);
                     const anio = r.anio || r.año || '';
                     const serieKey = anio ? `${nombreSerie} (${anio})` : nombreSerie;
 
@@ -1561,7 +1588,7 @@
                         seriesMap[serieKey] = Array(12).fill(0);
                     }
                     seriesMap[serieKey][mesNum - 1] += val;
-                });
+                }
 
                 let colorIdx = 0;
                 datasets = Object.keys(seriesMap).map(serieKey => {
@@ -1578,22 +1605,21 @@
                     };
                 });
             }
-        }
-        // 🟡 MODO ACUMULADO GENERAL
-        else {
+        } else {
+            // Modo acumulado: suma todas las variables seleccionadas por año/mes
             if (tipoVista === 'anio') {
                 const acumuladoAnual = {};
-                datosFuente.forEach(r => {
+                for (const r of datosFuente) {
                     const anioKey = r.anio || r.año || "Año";
                     acumuladoAnual[anioKey] = (acumuladoAnual[anioKey] || 0) + obtenerValorRegistro(r);
-                });
+                }
 
                 labels = Object.keys(acumuladoAnual).sort();
                 const valores = labels.map(a => Math.round(acumuladoAnual[a]));
 
                 if (valores.reduce((a, b) => a + b, 0) > 0) {
                     datasets = [{
-                        label: `Total ${modulo === 'todas' ? 'General' : modulo.toUpperCase()}`,
+                        label: `Total ${modulo === 'todas' ? 'Seleccionado' : modulo.toUpperCase()}`,
                         data: valores,
                         backgroundColor: paletaColores.slice(0, labels.length)
                     }];
@@ -1602,12 +1628,12 @@
                 labels = Object.values(mesesNombres);
                 const resumen = {};
 
-                datosFuente.forEach(r => {
-                    if (!r.mes) return;
+                for (const r of datosFuente) {
+                    if (!r.mes) continue;
                     const key = `Año ${r.anio || r.año || ''}`.trim();
                     if (!resumen[key]) resumen[key] = {};
                     resumen[key][Number(r.mes)] = (resumen[key][Number(r.mes)] || 0) + obtenerValorRegistro(r);
-                });
+                }
 
                 datasets = Object.keys(resumen).map((key, index) => ({
                     label: key,
