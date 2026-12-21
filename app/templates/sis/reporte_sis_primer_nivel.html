@@ -705,9 +705,15 @@
                 }
             } else {
                 const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
-                const listaSubs = Array.from(subvarsModulo)
+                let listaSubs = Array.from(subvarsModulo)
                     .map(chk => String(chk.value || "").trim())
                     .filter(Boolean);
+
+                // Respaldo si el árbol aún no marcó checkboxes para el módulo específico
+                if (listaSubs.length === 0 && typeof VARIABLES_DEFAULT !== "undefined" && Array.isArray(VARIABLES_DEFAULT[moduloActual])) {
+                    listaSubs = [...VARIABLES_DEFAULT[moduloActual]];
+                }
+
                 if (listaSubs.length > 0) {
                     variablesAPasar[moduloActual] = listaSubs;
                     for (const cod of listaSubs) {
