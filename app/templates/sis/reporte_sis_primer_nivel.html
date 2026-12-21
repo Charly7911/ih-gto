@@ -629,6 +629,47 @@
         exportarFiltradoExcel();
     }
 
+    function crearBloquesVariables(variablesObj, tamanoBloque = 25) {
+        const entradas = Object.entries(variablesObj || {});
+        if (entradas.length === 0) return [{}];
+
+        const bloques = [];
+        for (const [modKey, codigos] of entradas) {
+            const lista = Array.isArray(codigos) ? codigos.filter(Boolean) : [];
+            if (lista.length === 0) continue;
+
+            for (let i = 0; i < lista.length; i += tamanoBloque) {
+                bloques.push({ [modKey]: lista.slice(i, i + tamanoBloque) });
+            }
+        }
+        return bloques.length > 0 ? bloques : [{}];
+    }
+
+    async function descargarCsvStreamingRespaldo(payloadBase, variablesObj) {
+        const resp = await fetch('/sis_primer_nivel/api/exportar-desagregado-csv', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payloadBase, variables: variablesObj })
+        });
+
+        if (!resp.ok) {
+            const txt = await resp.text().catch(() => '');
+            throw new Error(`HTTP ${resp.status} en CSV streaming: ${txt.slice(0, 160)}`);
+        }
+
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        const fechaDescarga = new Date().toISOString().slice(0, 10);
+
+        enlace.href = url;
+        enlace.download = `SIS_desagregado_completo_${fechaDescarga}.csv`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        URL.revokeObjectURL(url);
+    }
+
     async function exportarFiltradoExcel() {
         const btn = document.getElementById("btnExportarExcel");
         const textoOriginal = btn ? btn.innerHTML : '';
@@ -687,7 +728,11 @@
             const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
             const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
 
-           
+            if (esModoDesagregadoExcel && aniosAFiltrar.length === 0) {
+                alert("Para exportar el Reporte Desagregado sin saturar el servidor, selecciona al menos un Año en los filtros.");
+                return;
+            }
+
             const variablesAPasar = {};
             const codigosSeleccionados = new Set();
 
@@ -723,6 +768,17 @@
             const hayFiltroVariables = codigosSeleccionados.size > 0;
             const debeConsultarApi = esDesagregado || esModoAcumuladoExcel || hayFiltroVariables;
 
+            const payloadBase = {
+                modulo: moduloActual,
+                vista_temporal: tipoVistaTemp,
+                meses: mesesSel,
+                unidades: unidadesSel,
+                jurisdicciones: jurisSel,
+                municipios: munSel,
+                nivel_agrupacion: nivelAgrupacion,
+                modo_desglose: esModoAcumuladoExcel ? "acumulado" : modoDesglose
+            };
+
             let fuenteDeDatos = [];
             let huboTruncamiento = false;
 
@@ -731,38 +787,56 @@
                     ? aniosAFiltrar
                     : [null];
 
-                for (const anioLote of lotesAnios) {
-                    const payload = {
-                        modulo: moduloActual,
-                        vista_temporal: tipoVistaTemp,
-                        anios: anioLote ? [anioLote] : aniosAFiltrar,
-                        meses: mesesSel,
-                        unidades: unidadesSel,
-                        jurisdicciones: jurisSel,
-                        municipios: munSel,
-                        variables: variablesAPasar,
-                        nivel_agrupacion: nivelAgrupacion,
-                        modo_desglose: esModoAcumuladoExcel ? "acumulado" : modoDesglose
-                    };
+                const totalVarsModulo = Object.values(variablesAPasar).reduce(
+                    (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
+                    0
+                );
+                const tamanoChunkVars = (moduloActual === "todas" || totalVarsModulo > 60) ? 20 : 50;
+                const bloquesVariables = crearBloquesVariables(variablesAPasar, tamanoChunkVars);
 
-                    const resp = await fetch('/sis_primer_nivel/api/filtrar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
+                try {
+                    for (const anioLote of lotesAnios) {
+                        for (const varsBloque of bloquesVariables) {
+                            const payload = {
+                                ...payloadBase,
+                                anios: anioLote ? [anioLote] : aniosAFiltrar,
+                                variables: varsBloque
+                            };
 
-                    if (!resp.ok) {
-                        const txt = await resp.text().catch(() => '');
-                        throw new Error(`HTTP ${resp.status} en /api/filtrar: ${txt.slice(0, 160)}`);
+                            const resp = await fetch('/sis_primer_nivel/api/filtrar', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload)
+                            });
+
+                            if (!resp.ok) {
+                                const txt = await resp.text().catch(() => '');
+                                throw new Error(`HTTP ${resp.status} en /api/filtrar: ${txt.slice(0, 160)}`);
+                            }
+
+                            const resJson = await resp.json();
+                            if (resJson.status !== "success" || !Array.isArray(resJson.data)) {
+                                throw new Error(resJson.message || "No se obtuvieron datos.");
+                            }
+
+                            if (resJson.truncado) huboTruncamiento = true;
+                            fuenteDeDatos.push(...resJson.data);
+                        }
                     }
-
-                    const resJson = await resp.json();
-                    if (resJson.status !== "success" || !Array.isArray(resJson.data)) {
-                        throw new Error(resJson.message || "No se obtuvieron datos.");
+                } catch (errApi) {
+                    if (esModoDesagregadoExcel) {
+                        const usarCsv = confirm(
+                            "El servidor cortó la consulta desagregada por volumen o tiempo. ¿Deseas descargar el reporte completo en CSV (streaming)?"
+                        );
+                        if (usarCsv) {
+                            await descargarCsvStreamingRespaldo(
+                                { ...payloadBase, anios: aniosAFiltrar },
+                                variablesAPasar
+                            );
+                            return;
+                        }
                     }
-
-                    if (resJson.truncado) huboTruncamiento = true;
-                    fuenteDeDatos.push(...resJson.data);
+                    throw errApi;
                 }
             } else {
                 fuenteDeDatos = Array.isArray(datosFiltradosSis) ? datosFiltradosSis : [];
@@ -979,7 +1053,7 @@
             XLSX.writeFile(workbook, `SIS_${nivelAgrupacion.toUpperCase()}_${tipoVistaTemp.toUpperCase()}_${fechaDescarga}.xlsx`);
 
             if (huboTruncamiento) {
-                alert("El archivo se descargó, pero el servidor limitó parte de los registros en alguna consulta. Acota filtros para obtener el total exacto.");
+                alert("El archivo se descargó, pero el servidor limitó parte de los registros en alguna consulta. Para el desagregado completo usa la descarga CSV.");
             }
         } catch (error) {
             console.error("Error al exportar:", error);

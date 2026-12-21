@@ -1,6 +1,8 @@
+import csv
+import io
 import time
 
-from flask import Blueprint, render_template, request, jsonify
+from flask import Blueprint, render_template, request, jsonify, Response, stream_with_context
 from flask_login import login_required
 from flask_mysqldb import MySQLdb
 from app import mysql, csrf
@@ -101,6 +103,17 @@ def obtener_modulo_por_apartado(apartado_raw, variable_code=""):
         return "otros"
 
 
+def _extraer_variables(variables_seleccionadas):
+    todas_vars = set()
+    if isinstance(variables_seleccionadas, dict):
+        for v_list in variables_seleccionadas.values():
+            if isinstance(v_list, list):
+                todas_vars.update(str(v).strip() for v in v_list if str(v).strip())
+    elif isinstance(variables_seleccionadas, list):
+        todas_vars.update(str(v).strip() for v in variables_seleccionadas if str(v).strip())
+    return todas_vars
+
+
 @sis_pn.route("/")
 @login_required
 def dashboard_sis_primer_nivel():
@@ -163,7 +176,6 @@ def dashboard_sis_primer_nivel():
             nombre_var = row.get("descripcion") or code
 
             mod = obtener_modulo_por_apartado(apt, code)
-
             if not mod:
                 continue
 
@@ -211,171 +223,65 @@ def filtrar_datos_sis():
     variables_seleccionadas = data.get("variables", {}) or {}
 
     nivel_agrupacion = data.get("nivel_agrupacion", "clues")
-
-    # IMPORTANTE:
-    # El filtrado debe trabajar por apartado.
-    # La evolución temporal se encargará de su propia agrupación.
     modo_desglose = data.get("modo_desglose", "por_apartado")
     print(f"[SIS /api/filtrar] inicio modo={modo_desglose} anios={data.get('anios')}", flush=True)
 
-    # Si llega un modo no válido, usamos por_apartado
-    # y nunca convertimos los datos automáticamente en "consultas".
     if modo_desglose not in ("por_apartado", "por_variable", "desagregado"):
         modo_desglose = "por_apartado"
 
-    # 1. Extraer ÚNICAMENTE las variables activas enviadas por el frontend
-    todas_vars = set()
-
-    if isinstance(variables_seleccionadas, dict):
-        for v_list in variables_seleccionadas.values():
-            if isinstance(v_list, list):
-                todas_vars.update(v_list)
-
-    elif isinstance(variables_seleccionadas, list):
-        todas_vars.update(variables_seleccionadas)
-
-    # Si no hay variables seleccionadas, retornamos array vacío inmediatamente
+    todas_vars = _extraer_variables(variables_seleccionadas)
     if not todas_vars:
-        return jsonify({
-            "status": "success",
-            "data": []
-        })
+        return jsonify({"status": "success", "data": [], "truncado": False})
+
+    es_desagregado = modo_desglose in ("por_variable", "desagregado")
+    limite_filas = 50000 if es_desagregado else 150000
 
     cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
 
     try:
-
-        # ==========================================================
-        # 1. CONFIGURAR AGRUPACIÓN GEOGRÁFICA
-        # ==========================================================
-
         if nivel_agrupacion == "jurisdiccion":
-
             select_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion,
-                'N/A' AS municipio,
-                'N/A' AS clues,
-                'N/A' AS nombre_unidad
+                sr.anio, sr.mes, sr.jurisdiccion,
+                'N/A' AS municipio, 'N/A' AS clues, 'N/A' AS nombre_unidad
             """
-
-            group_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion
-            """
-
+            group_geo = "sr.anio, sr.mes, sr.jurisdiccion"
         elif nivel_agrupacion == "municipio":
-
             select_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion,
-                sr.municipio,
-                'N/A' AS clues,
-                'N/A' AS nombre_unidad
+                sr.anio, sr.mes, sr.jurisdiccion, sr.municipio,
+                'N/A' AS clues, 'N/A' AS nombre_unidad
             """
-
-            group_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion,
-                sr.municipio
-            """
-
+            group_geo = "sr.anio, sr.mes, sr.jurisdiccion, sr.municipio"
         else:
-
             select_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion,
-                sr.municipio,
-                sr.clues,
+                sr.anio, sr.mes, sr.jurisdiccion, sr.municipio, sr.clues,
                 COALESCE(cu.nombre_unidad, sr.clues) AS nombre_unidad
             """
-
-            group_geo = """
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion,
-                sr.municipio,
-                sr.clues,
-                cu.nombre_unidad
-            """
-
-        # ==========================================================
-        # 2. CONSTRUIR WHERE
-        # ==========================================================
+            group_geo = "sr.anio, sr.mes, sr.jurisdiccion, sr.municipio, sr.clues, cu.nombre_unidad"
 
         where_conditions = ["1=1"]
         params = []
 
         placeholders_v = ",".join(["%s"] * len(todas_vars))
-
-        where_conditions.append(
-            f"sr.variable IN ({placeholders_v})"
-        )
-
+        where_conditions.append(f"sr.variable IN ({placeholders_v})")
         params.extend(list(todas_vars))
 
-        # Filtro de unidades / CLUES
         if unidades:
-
             placeholders_u = ",".join(["%s"] * len(unidades))
-
-            where_conditions.append(
-                f"""
-                (
-                    sr.clues IN ({placeholders_u})
-                    OR cu.nombre_unidad IN ({placeholders_u})
-                )
-                """
-            )
-
+            where_conditions.append(f"(sr.clues IN ({placeholders_u}) OR cu.nombre_unidad IN ({placeholders_u}))")
             params.extend(unidades + unidades)
 
-        # Filtros geográficos y temporales
         for col, lst in [
             ("sr.jurisdiccion", jurisdicciones),
             ("sr.municipio", municipios),
             ("sr.anio", anios),
             ("sr.mes", meses)
         ]:
-
             if lst:
-
                 placeholders_l = ",".join(["%s"] * len(lst))
-
-                where_conditions.append(
-                    f"{col} IN ({placeholders_l})"
-                )
-
+                where_conditions.append(f"{col} IN ({placeholders_l})")
                 params.extend(lst)
 
-        # ==========================================================
-        # 3. DESGLOSE
-        # ==========================================================
-
-        if modo_desglose == "por_apartado":
-
-            # 🟢 CAMBIO: quitamos sr.variable del SELECT/GROUP BY.
-            # Este modo debe sumar directamente por apartado (cada apartado
-            # es su propia serie/barra), sin colapsar por módulo ni por variable.
-            select_extra = """
-                cv.apartado,
-                cv.descripcion_apartado,
-                SUM(CAST(sr.total AS UNSIGNED)) AS total
-            """
-
-            group_extra = f"""
-                {group_geo},
-                cv.apartado,
-                cv.descripcion_apartado
-            """
-
-        elif modo_desglose in ("por_variable", "desagregado"):
-
+        if es_desagregado:
             select_extra = """
                 cv.apartado,
                 cv.descripcion_apartado,
@@ -383,76 +289,44 @@ def filtrar_datos_sis():
                 cv.descripcion AS descripcion_variable,
                 SUM(CAST(sr.total AS UNSIGNED)) AS total
             """
-
-            group_extra = f"""
-                {group_geo},
-                cv.apartado,
-                cv.descripcion_apartado,
-                sr.variable,
-                cv.descripcion
-            """
-
-        # Este else prácticamente ya no debería ejecutarse porque
-        # validamos modo_desglose arriba.
+            group_extra = f"{group_geo}, cv.apartado, cv.descripcion_apartado, sr.variable, cv.descripcion"
         else:
-
-            # 🟢 CAMBIO: mismo ajuste que en "por_apartado" arriba
             select_extra = """
                 cv.apartado,
                 cv.descripcion_apartado,
                 SUM(CAST(sr.total AS UNSIGNED)) AS total
             """
-
-            group_extra = f"""
-                {group_geo},
-                cv.apartado,
-                cv.descripcion_apartado
-            """
-
-        # ==========================================================
-        # 4. CONSULTA SQL
-        # ==========================================================
+            group_extra = f"{group_geo}, cv.apartado, cv.descripcion_apartado"
 
         query = f"""
             SELECT
                 {select_geo},
                 {select_extra}
-
             FROM sis_registros_primer_nivel sr
-
             LEFT JOIN catalogo_unidades_primer_nivel cu
                 ON sr.clues = cu.clues
-
             LEFT JOIN catalogo_variables cv
-                ON TRIM(UPPER(sr.variable)) =
-                   TRIM(UPPER(cv.variable))
-
+                ON TRIM(UPPER(sr.variable)) = TRIM(UPPER(cv.variable))
             WHERE {" AND ".join(where_conditions)}
-
             GROUP BY {group_extra}
-
-            ORDER BY
-                sr.anio,
-                sr.mes,
-                sr.jurisdiccion
+            ORDER BY sr.anio, sr.mes, sr.jurisdiccion
+            LIMIT %s
         """
+        params.append(limite_filas)
 
         cursor.execute(query, params)
-
         datos_filtrados = cursor.fetchall() or []
+        truncado = len(datos_filtrados) >= limite_filas
 
-        print(f"[SIS /api/filtrar] filas={len(datos_filtrados)} elapsed={time.time()-t0:.2f}s", flush=True)
+        print(f"[SIS /api/filtrar] filas={len(datos_filtrados)} truncado={truncado} elapsed={time.time()-t0:.2f}s", flush=True)
         return jsonify({
             "status": "success",
-            "data": datos_filtrados
+            "data": datos_filtrados,
+            "truncado": truncado
         })
 
     except Exception as e:
-
-        print(
-            f"❌ Error en API /api/filtrar: {str(e)}"
-        )
-
+        print(f"❌ Error en API /api/filtrar: {str(e)}", flush=True)
         return jsonify({
             "status": "error",
             "message": f"Error al procesar la consulta: {str(e)}"
@@ -462,6 +336,92 @@ def filtrar_datos_sis():
         cursor.close()
 
 
+@sis_pn.route("/api/exportar-desagregado-csv", methods=["POST"])
+@login_required
+@csrf.exempt
+def exportar_desagregado_csv():
+    data = request.get_json(silent=True) or {}
+    anios = [int(a) for a in data.get("anios", []) if str(a).isdigit()]
+    meses = [int(m) for m in data.get("meses", []) if str(m).isdigit()]
+    unidades = data.get("unidades", []) or []
+    jurisdicciones = data.get("jurisdicciones", []) or []
+    municipios = data.get("municipios", []) or []
+    todas_vars = _extraer_variables(data.get("variables", {}) or {})
+
+    def generar():
+        cursor = mysql.connection.cursor(MySQLdb.cursors.SSCursor)
+        try:
+            where_conditions = ["1=1"]
+            params = []
+
+            if todas_vars:
+                ph = ",".join(["%s"] * len(todas_vars))
+                where_conditions.append(f"sr.variable IN ({ph})")
+                params.extend(list(todas_vars))
+
+            for col, lst in [
+                ("sr.anio", anios),
+                ("sr.mes", meses),
+                ("sr.jurisdiccion", jurisdicciones),
+                ("sr.municipio", municipios),
+            ]:
+                if lst:
+                    ph = ",".join(["%s"] * len(lst))
+                    where_conditions.append(f"{col} IN ({ph})")
+                    params.extend(lst)
+
+            if unidades:
+                ph = ",".join(["%s"] * len(unidades))
+                where_conditions.append(f"(sr.clues IN ({ph}) OR cu.nombre_unidad IN ({ph}))")
+                params.extend(unidades + unidades)
+
+            query = f"""
+                SELECT
+                    sr.anio, sr.mes, sr.jurisdiccion, sr.municipio, sr.clues,
+                    COALESCE(cu.nombre_unidad, sr.clues) AS nombre_unidad,
+                    cv.apartado, cv.descripcion_apartado,
+                    sr.variable, cv.descripcion AS descripcion_variable,
+                    SUM(CAST(sr.total AS UNSIGNED)) AS total
+                FROM sis_registros_primer_nivel sr
+                LEFT JOIN catalogo_unidades_primer_nivel cu ON sr.clues = cu.clues
+                LEFT JOIN catalogo_variables cv ON TRIM(UPPER(sr.variable)) = TRIM(UPPER(cv.variable))
+                WHERE {" AND ".join(where_conditions)}
+                GROUP BY
+                    sr.anio, sr.mes, sr.jurisdiccion, sr.municipio, sr.clues,
+                    cu.nombre_unidad, cv.apartado, cv.descripcion_apartado,
+                    sr.variable, cv.descripcion
+                ORDER BY sr.anio, sr.mes, sr.jurisdiccion, sr.clues, sr.variable
+            """
+            cursor.execute(query, params)
+
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow([
+                "anio", "mes", "jurisdiccion", "municipio", "clues",
+                "nombre_unidad", "apartado", "descripcion_apartado",
+                "variable", "descripcion_variable", "total"
+            ])
+            yield "\ufeff" + buf.getvalue()
+            buf.seek(0)
+            buf.truncate(0)
+
+            while True:
+                rows = cursor.fetchmany(2000)
+                if not rows:
+                    break
+                for r in rows:
+                    writer.writerow(r)
+                yield buf.getvalue()
+                buf.seek(0)
+                buf.truncate(0)
+        finally:
+            cursor.close()
+
+    headers = {
+        "Content-Disposition": 'attachment; filename="SIS_desagregado_completo.csv"',
+        "Content-Type": "text/csv; charset=utf-8"
+    }
+    return Response(stream_with_context(generar()), headers=headers)
 
 
 @sis_pn.route("/api/evolucion-temporal", methods=["POST"])
@@ -471,39 +431,31 @@ def obtener_evolucion_temporal():
     try:
         data = request.get_json(force=True, silent=True) or {}
 
-        # 1. Sanitizar parámetros recibidos desde el frontend
         subvariables = [
             str(v).strip() for v in data.get("subvariables", []) if str(v).strip()
         ]
         filtro_detalle = str(data.get("filtroDetalle", "consultas")).strip()
-        tipo_vista = str(data.get("tipoVista", "mes")).strip()  # 'mes' o 'anio'
+        tipo_vista = str(data.get("tipoVista", "mes")).strip()
 
         if not subvariables:
             return jsonify({"status": "success", "data": []})
 
         cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
 
-        # 2. Construir la consulta SQL dinámicamente según la vista seleccionada
         placeholders = ",".join(["%s"] * len(subvariables))
         where_conditions = [f"sr.variable IN ({placeholders})"]
         params = list(subvariables)
 
-        # Filtro por apartado opcional si aplica
         if filtro_detalle and filtro_detalle != "todas":
             where_conditions.append("cv.apartado = %s")
             params.append(filtro_detalle)
 
-        # 3. Definir SELECT y GROUP BY
         if tipo_vista == "anio":
-            select_cols = (
-                "sr.anio, 'Acumulado' AS mes, SUM(CAST(sr.total AS UNSIGNED)) AS total"
-            )
+            select_cols = "sr.anio, 'Acumulado' AS mes, SUM(CAST(sr.total AS UNSIGNED)) AS total"
             group_cols = "sr.anio"
             order_cols = "sr.anio DESC"
         else:
-            select_cols = (
-                "sr.anio, sr.mes, SUM(CAST(sr.total AS UNSIGNED)) AS total"
-            )
+            select_cols = "sr.anio, sr.mes, SUM(CAST(sr.total AS UNSIGNED)) AS total"
             group_cols = "sr.anio, sr.mes"
             order_cols = "sr.anio DESC, sr.mes ASC"
 
@@ -516,7 +468,6 @@ def obtener_evolucion_temporal():
             ORDER BY {order_cols}
         """
 
-        # 4. Ejecutar la consulta con parámetros limpios
         cursor.execute(query, tuple(params))
         resultados = cursor.fetchall() or []
         cursor.close()
@@ -524,17 +475,11 @@ def obtener_evolucion_temporal():
         return jsonify({"status": "success", "data": resultados}), 200
 
     except Exception as e:
-        print(f"❌ Error en API /api/evolucion-temporal: {str(e)}")
-        return (
-            jsonify(
-                {
-                    "status": "error",
-                    "message": f"Error al procesar la consulta: {str(e)}",
-                }
-            ),
-            400,
-        )
-
+        print(f"❌ Error en API /api/evolucion-temporal: {str(e)}", flush=True)
+        return jsonify({
+            "status": "error",
+            "message": f"Error al procesar la consulta: {str(e)}"
+        }), 400
 
 
 @sis_pn.route("/api/filtrar_tabla_principal", methods=["POST"])
@@ -589,7 +534,7 @@ def filtrar_tabla_principal():
         return jsonify({"status": "success", "data": datos})
 
     except Exception as e:
-        print(f"❌ Error en /api/filtrar_tabla_principal: {str(e)}")
+        print(f"❌ Error en /api/filtrar_tabla_principal: {str(e)}", flush=True)
         return jsonify({"status": "error", "message": str(e)}), 400
     finally:
         cursor.close()
