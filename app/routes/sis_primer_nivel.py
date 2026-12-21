@@ -1,3 +1,5 @@
+import time
+
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import login_required
 from flask_mysqldb import MySQLdb
@@ -198,6 +200,7 @@ def dashboard_sis_primer_nivel():
 @login_required
 @csrf.exempt
 def filtrar_datos_sis():
+    t0 = time.time()
     data = request.get_json(silent=True) or {}
 
     unidades = data.get("unidades", []) or []
@@ -213,6 +216,7 @@ def filtrar_datos_sis():
     # El filtrado debe trabajar por apartado.
     # La evolución temporal se encargará de su propia agrupación.
     modo_desglose = data.get("modo_desglose", "por_apartado")
+    print(f"[SIS /api/filtrar] inicio modo={modo_desglose} anios={data.get('anios')}", flush=True)
 
     # Si llega un modo no válido, usamos por_apartado
     # y nunca convertimos los datos automáticamente en "consultas".
@@ -437,7 +441,7 @@ def filtrar_datos_sis():
 
         datos_filtrados = cursor.fetchall() or []
 
-       
+        print(f"[SIS /api/filtrar] filas={len(datos_filtrados)} elapsed={time.time()-t0:.2f}s", flush=True)
         return jsonify({
             "status": "success",
             "data": datos_filtrados
