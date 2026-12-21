@@ -682,22 +682,23 @@
 
             const esModoDesagregadoExcel = (window.modoExportacionTemporal === "desagregado");
             const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
+            const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
 
-            // 🟢 4. RECOLECCIÓN DE VARIABLES SELECCIONADAS (APLICA A AMBOS MODOS)
+            // 🟢 4. RECOLECCIÓN DE VARIABLES SELECCIONADAS (APLICA A ACUMULADO Y DESAGREGADO)
             let variablesAPasar = {};
             const codigosSeleccionados = new Set();
 
             if (moduloActual === "todas") {
-                document.querySelectorAll('.chk-subvar:checked').forEach(chk => {
+                for (const chk of document.querySelectorAll('.chk-subvar:checked')) {
                     const modKey = chk.dataset.modulo || "otros";
                     const cod = String(chk.value || "").trim();
-                    if (!cod) return;
+                    if (!cod) continue;
                     if (!variablesAPasar[modKey]) variablesAPasar[modKey] = [];
                     if (!variablesAPasar[modKey].includes(cod)) {
                         variablesAPasar[modKey].push(cod);
                     }
                     codigosSeleccionados.add(cod.toUpperCase());
-                });
+                }
             } else {
                 const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
                 const listaSubs = Array.from(subvarsModulo)
@@ -705,14 +706,16 @@
                     .filter(Boolean);
                 if (listaSubs.length > 0) {
                     variablesAPasar[moduloActual] = listaSubs;
-                    listaSubs.forEach(cod => codigosSeleccionados.add(cod.toUpperCase()));
+                    for (const cod of listaSubs) {
+                        codigosSeleccionados.add(cod.toUpperCase());
+                    }
                 }
             }
 
             const hayFiltroVariables = codigosSeleccionados.size > 0;
-            const consultarConVariables = esModoDesagregadoExcel || esModoAcumuladoExcel || esDesagregado;
+            const debeConsultarApi = esDesagregado || hayFiltroVariables;
 
-            if (consultarConVariables) {
+            if (debeConsultarApi) {
                 const payload = {
                     modulo: moduloActual,
                     vista_temporal: tipoVistaTemp,
@@ -752,7 +755,7 @@
                 const cumpleMes = mesesSel.length === 0 || mesesSel.includes(mesStr);
 
                 let cumpleOtros = true;
-                if (!consultarConVariables) {
+                if (!debeConsultarApi) {
                     const cumpleUnidad = unidadesSel.length === 0 || unidadesSel.includes(String(r.clues || r.id_unidad || r.nombre_unidad));
                     const cumpleJuris = jurisSel.length === 0 || jurisSel.includes(String(r.jurisdiccion));
                     const cumpleMun = munSel.length === 0 || munSel.includes(String(r.municipio));
@@ -764,10 +767,7 @@
                     const codRegistro = String(
                         r.codigo || r.cve_variable || r.variable || r.id_variable || ''
                     ).trim().toUpperCase();
-                    // Solo filtra por código si el registro trae ese campo; si viene agregado sin código, no lo descarta
-                    if (codRegistro !== '') {
-                        cumpleVariable = codigosSeleccionados.has(codRegistro);
-                    }
+                    cumpleVariable = codRegistro !== '' && codigosSeleccionados.has(codRegistro);
                 }
 
                 return cumpleAnio && cumpleMes && cumpleOtros && cumpleVariable;
@@ -793,7 +793,7 @@
 
                 let claveUnicaMatriz = "";
 
-                if (esDesagregado) {
+                if (incluirColumnasVariable) {
                     const codigoVar = String(r.variable || r.cve_variable || r.codigo || '-');
                     const apartado = String(r.descripcion_apartado || r.apartado || r.des_apartado || 'SIN APARTADO');
                     const variable = String(r.descripcion_variable || r.variable || r.concepto || 'SIN VARIABLE');
@@ -830,7 +830,7 @@
                         registroBase["Unidad"] = r.nombre_unidad || r.clues || '-';
                     }
 
-                    if (esDesagregado) {
+                    if (incluirColumnasVariable) {
                         registroBase["Apartado"] = String(r.descripcion_apartado || r.apartado || r.des_apartado || 'SIN APARTADO');
                         registroBase["Variable"] = String(r.descripcion_variable || r.variable || r.concepto || 'SIN VARIABLE');
                         registroBase["Código"] = String(r.variable || r.cve_variable || r.codigo || '-');
@@ -850,9 +850,9 @@
             // 🟢 6. CONSTRUCCIÓN DE LA TABLA Y TOTALES
             const datosParaExcel = [];
             let granTotalGeneral = 0;
-            let listaRegistros = Object.values(mapaMatriz);
+            const listaRegistros = Object.values(mapaMatriz);
 
-            let totalesMes = {};
+            const totalesMes = {};
             let mesesOrdenados = [];
 
             listaRegistros.sort((a, b) => {
@@ -870,21 +870,23 @@
             } else {
                 // Solo se incluirán como columnas los meses que sobrevivieron al filtro
                 mesesOrdenados = Array.from(mesesConDatos).sort((a, b) => a - b).map(m => nombresMeses[m]);
-                mesesOrdenados.forEach(m => totalesMes[m] = 0);
+                for (const m of mesesOrdenados) {
+                    totalesMes[m] = 0;
+                }
 
-                listaRegistros.forEach((item) => {
+                for (const item of listaRegistros) {
                     const fila = { ...item };
                     let totalFila = 0;
-                    mesesOrdenados.forEach(m => {
+                    for (const m of mesesOrdenados) {
                         const val = Math.round(item[m] || 0);
                         fila[m] = val;
                         totalFila += val;
                         totalesMes[m] += val;
-                    });
+                    }
                     fila["Grand Total"] = totalFila;
                     granTotalGeneral += totalFila;
                     datosParaExcel.push(fila);
-                });
+                }
             }
 
             // 🟢 FILA TOTAL GENERAL
@@ -902,7 +904,7 @@
                 filaTotal["Unidad"] = "";
             }
 
-            if (esDesagregado) {
+            if (incluirColumnasVariable) {
                 filaTotal["Apartado"] = "";
                 filaTotal["Variable"] = "";
                 filaTotal["Código"] = "";
@@ -911,7 +913,9 @@
             if (esVistaAnio) {
                 filaTotal["Total Anual"] = granTotalGeneral;
             } else {
-                mesesOrdenados.forEach(m => filaTotal[m] = totalesMes[m]);
+                for (const m of mesesOrdenados) {
+                    filaTotal[m] = totalesMes[m];
+                }
                 filaTotal["Grand Total"] = granTotalGeneral;
             }
 
