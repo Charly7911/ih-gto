@@ -675,7 +675,7 @@
         const textoOriginal = btn ? btn.innerHTML : '';
 
         if (btn) {
-            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Generando...';
+            btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Generando CSV...';
             btn.disabled = true;
         }
 
@@ -701,13 +701,10 @@
 
             const selectVistaElem = document.getElementById("selectTipoVistaTemporal") || document.getElementById("selectVista");
             const tipoVistaTemp = selectVistaElem ? selectVistaElem.value : "mes";
-            const esVistaAnio = (tipoVistaTemp === "anio");
 
             const modoDesglose = window.modoExportacionTemporal
                 || document.getElementById("selectModoDesglose")?.value
-                || "por_apartado";
-
-            const esDesagregado = (modoDesglose === "desagregado" || modoDesglose === "por_variable" || modoDesglose === "por_apartado");
+                || "desagregado";
 
             const obtenerValoresCheck = (selector) => {
                 const nodos = document.querySelectorAll(selector);
@@ -724,15 +721,7 @@
             const jurisSel = obtenerValoresCheck('.filtro-jurisdiccion:checked, input[name="jurisdicciones"]:checked').map(String);
             const munSel = obtenerValoresCheck('.sis-filtro-municipio:checked, input[name="municipios"]:checked').map(String);
 
-            const esModoDesagregadoExcel = (window.modoExportacionTemporal === "desagregado");
-            const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
-            const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
-
-            
-
             const variablesAPasar = {};
-            const codigosSeleccionados = new Set();
-
             if (moduloActual === "todas") {
                 for (const chk of document.querySelectorAll('.chk-subvar:checked')) {
                     const modKey = chk.dataset.modulo || "otros";
@@ -742,7 +731,6 @@
                     if (!variablesAPasar[modKey].includes(cod)) {
                         variablesAPasar[modKey].push(cod);
                     }
-                    codigosSeleccionados.add(cod.toUpperCase());
                 }
             } else {
                 const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
@@ -753,308 +741,54 @@
                 if (listaSubs.length === 0 && typeof VARIABLES_DEFAULT !== "undefined" && Array.isArray(VARIABLES_DEFAULT[moduloActual])) {
                     listaSubs = [...VARIABLES_DEFAULT[moduloActual]];
                 }
-
                 if (listaSubs.length > 0) {
                     variablesAPasar[moduloActual] = listaSubs;
-                    for (const cod of listaSubs) {
-                        codigosSeleccionados.add(cod.toUpperCase());
-                    }
                 }
             }
 
-            const hayFiltroVariables = codigosSeleccionados.size > 0;
-            const debeConsultarApi = esDesagregado || esModoAcumuladoExcel || hayFiltroVariables;
-
-            const payloadBase = {
+            const payload = {
                 modulo: moduloActual,
                 vista_temporal: tipoVistaTemp,
+                anios: aniosAFiltrar,
                 meses: mesesSel,
                 unidades: unidadesSel,
                 jurisdicciones: jurisSel,
                 municipios: munSel,
+                variables: variablesAPasar,
                 nivel_agrupacion: nivelAgrupacion,
-                modo_desglose: esModoAcumuladoExcel ? "acumulado" : modoDesglose
+                modo_desglose: modoDesglose
             };
 
-            let fuenteDeDatos = [];
-            let huboTruncamiento = false;
-
-            if (debeConsultarApi) {
-                const lotesAnios = (esModoDesagregadoExcel && aniosAFiltrar.length > 1)
-                    ? aniosAFiltrar
-                    : [null];
-
-                const totalVarsModulo = Object.values(variablesAPasar).reduce(
-                    (acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0),
-                    0
-                );
-                const tamanoChunkVars = (moduloActual === "todas" || totalVarsModulo > 60) ? 20 : 50;
-                const bloquesVariables = crearBloquesVariables(variablesAPasar, tamanoChunkVars);
-
-                try {
-                    for (const anioLote of lotesAnios) {
-                        for (const varsBloque of bloquesVariables) {
-                            const payload = {
-                                ...payloadBase,
-                                anios: anioLote ? [anioLote] : aniosAFiltrar,
-                                variables: varsBloque
-                            };
-
-                            const resp = await fetch('/sis_primer_nivel/api/filtrar', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify(payload)
-                            });
-
-                            if (!resp.ok) {
-                                const txt = await resp.text().catch(() => '');
-                                throw new Error(`HTTP ${resp.status} en /api/filtrar: ${txt.slice(0, 160)}`);
-                            }
-
-                            const resJson = await resp.json();
-                            if (resJson.status !== "success" || !Array.isArray(resJson.data)) {
-                                throw new Error(resJson.message || "No se obtuvieron datos.");
-                            }
-
-                            if (resJson.truncado) huboTruncamiento = true;
-                            fuenteDeDatos.push(...resJson.data);
-                        }
-                    }
-                } catch (errApi) {
-                    if (esModoDesagregadoExcel) {
-                        const usarCsv = confirm(
-                            "El servidor cortó la consulta desagregada por volumen o tiempo. ¿Deseas descargar el reporte completo en CSV (streaming)?"
-                        );
-                        if (usarCsv) {
-                            await descargarCsvStreamingRespaldo(
-                                { ...payloadBase, anios: aniosAFiltrar },
-                                variablesAPasar
-                            );
-                            return;
-                        }
-                    }
-                    throw errApi;
-                }
-            } else {
-                fuenteDeDatos = Array.isArray(datosFiltradosSis) ? datosFiltradosSis : [];
-            }
-
-            fuenteDeDatos = fuenteDeDatos.filter(r => {
-                const anioStr = String(r.anio || r.Año || '').trim();
-                const mesStr = String(r.mes || '').trim();
-
-                const cumpleAnio = aniosAFiltrar.length === 0 || aniosAFiltrar.includes(anioStr);
-                const cumpleMes = mesesSel.length === 0 || mesesSel.includes(mesStr);
-
-                let cumpleOtros = true;
-                if (!debeConsultarApi) {
-                    const cumpleUnidad = unidadesSel.length === 0 || unidadesSel.includes(String(r.clues || r.id_unidad || r.nombre_unidad));
-                    const cumpleJuris = jurisSel.length === 0 || jurisSel.includes(String(r.jurisdiccion));
-                    const cumpleMun = munSel.length === 0 || munSel.includes(String(r.municipio));
-                    cumpleOtros = cumpleUnidad && cumpleJuris && cumpleMun;
-                }
-
-                let cumpleVariable = true;
-                if (hayFiltroVariables) {
-                    const codRegistro = String(
-                        r.codigo || r.cve_variable || r.variable || r.id_variable || ''
-                    ).trim().toUpperCase();
-
-                    if (codRegistro !== '') {
-                        cumpleVariable = codigosSeleccionados.has(codRegistro);
-                    } else if (esModoDesagregadoExcel) {
-                        cumpleVariable = false;
-                    }
-                }
-
-                return cumpleAnio && cumpleMes && cumpleOtros && cumpleVariable;
+            const resp = await fetch('/sis_primer_nivel/api/exportar-desagregado-csv', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
             });
 
-            if (!fuenteDeDatos || fuenteDeDatos.length === 0) {
-                alert("No hay datos disponibles para exportar con los criterios seleccionados.");
-                return;
+            if (!resp.ok) {
+                const txt = await resp.text().catch(() => '');
+                throw new Error(`HTTP ${resp.status} en CSV: ${txt.slice(0, 160)}`);
             }
 
-            const nombresMeses = {
-                1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
-                5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
-                9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"
-            };
-
-            const construirHojaDesdeRegistros = (registros) => {
-                const mapaMatriz = {};
-                const mesesConDatos = new Set();
-
-                for (const r of registros) {
-                    const numMes = Number(r.mes);
-                    if (!esVistaAnio && numMes) mesesConDatos.add(numMes);
-
-                    const anioRegistro = r.anio || 'Sin Año';
-                    const nombreJurisdiccion = r.jurisdiccion ? `Jurisdicción ${r.jurisdiccion}` : 'Sin Especificar';
-                    const valorMonto = Number(r.total ?? r.consultas ?? r.suma ?? r.valor ?? 0);
-
-                    let claveUnicaMatriz = "";
-
-                    if (incluirColumnasVariable) {
-                        const codigoVar = String(r.variable || r.cve_variable || r.codigo || '-');
-                        const apartado = String(r.descripcion_apartado || r.apartado || r.des_apartado || 'SIN APARTADO');
-                        const variable = String(r.descripcion_variable || r.variable || r.concepto || 'SIN VARIABLE');
-
-                        if (nivelAgrupacion === "jurisdiccion") {
-                            claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${apartado}_${variable}_${codigoVar}`;
-                        } else if (nivelAgrupacion === "municipio") {
-                            claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'S/M'}_${apartado}_${variable}_${codigoVar}`;
-                        } else {
-                            claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'S/M'}_${r.nombre_unidad || r.clues || 'S/U'}_${apartado}_${variable}_${codigoVar}`;
-                        }
-                    } else if (nivelAgrupacion === "jurisdiccion") {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}`;
-                    } else if (nivelAgrupacion === "municipio") {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}`;
-                    } else {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}_${r.nombre_unidad || r.clues || 'S/U'}`;
-                    }
-
-                    if (!mapaMatriz[claveUnicaMatriz]) {
-                        const registroBase = {
-                            "Año": Number(anioRegistro) || anioRegistro,
-                            "Entidad": "GUANAJUATO",
-                            "Jurisdicción": nombreJurisdiccion
-                        };
-
-                        if (nivelAgrupacion === "municipio") {
-                            registroBase["Municipio"] = r.municipio || 'Sin Especificar';
-                        } else if (nivelAgrupacion === "clues") {
-                            registroBase["Municipio"] = r.municipio || 'Sin Especificar';
-                            registroBase["CLUES"] = r.clues || '-';
-                            registroBase["Unidad"] = r.nombre_unidad || r.clues || '-';
-                        }
-
-                        if (incluirColumnasVariable) {
-                            registroBase["Apartado"] = String(r.descripcion_apartado || r.apartado || r.des_apartado || 'SIN APARTADO');
-                            registroBase["Variable"] = String(r.descripcion_variable || r.variable || r.concepto || 'SIN VARIABLE');
-                            registroBase["Código"] = String(r.variable || r.cve_variable || r.codigo || '-');
-                        }
-
-                        mapaMatriz[claveUnicaMatriz] = registroBase;
-                    }
-
-                    if (esVistaAnio) {
-                        mapaMatriz[claveUnicaMatriz]["Total Anual"] = (mapaMatriz[claveUnicaMatriz]["Total Anual"] || 0) + valorMonto;
-                    } else {
-                        const nombreMes = nombresMeses[numMes] || `Mes ${numMes}`;
-                        mapaMatriz[claveUnicaMatriz][nombreMes] = (mapaMatriz[claveUnicaMatriz][nombreMes] || 0) + valorMonto;
-                    }
-                }
-
-                const datosParaExcel = [];
-                let granTotalGeneral = 0;
-                const listaRegistros = Object.values(mapaMatriz);
-                const totalesMes = {};
-                let mesesOrdenados = [];
-
-                listaRegistros.sort((a, b) => {
-                    if (a["Año"] !== b["Año"]) return a["Año"] - b["Año"];
-                    return String(a["Jurisdicción"]).localeCompare(String(b["Jurisdicción"]));
-                });
-
-                if (esVistaAnio) {
-                    for (const item of listaRegistros) {
-                        const totalAnio = Math.round(item["Total Anual"] || 0);
-                        item["Total Anual"] = totalAnio;
-                        granTotalGeneral += totalAnio;
-                        datosParaExcel.push(item);
-                    }
-                } else {
-                    mesesOrdenados = Array.from(mesesConDatos).sort((a, b) => a - b).map(m => nombresMeses[m]);
-                    for (const m of mesesOrdenados) totalesMes[m] = 0;
-
-                    for (const item of listaRegistros) {
-                        const fila = { ...item };
-                        let totalFila = 0;
-                        for (const m of mesesOrdenados) {
-                            const val = Math.round(item[m] || 0);
-                            fila[m] = val;
-                            totalFila += val;
-                            totalesMes[m] += val;
-                        }
-                        fila["Grand Total"] = totalFila;
-                        granTotalGeneral += totalFila;
-                        datosParaExcel.push(fila);
-                    }
-                }
-
-                const filaTotal = {
-                    "Año": "",
-                    "Entidad": "Grand Total",
-                    "Jurisdicción": ""
-                };
-
-                if (nivelAgrupacion === "municipio") {
-                    filaTotal["Municipio"] = "";
-                } else if (nivelAgrupacion === "clues") {
-                    filaTotal["Municipio"] = "";
-                    filaTotal["CLUES"] = "";
-                    filaTotal["Unidad"] = "";
-                }
-
-                if (incluirColumnasVariable) {
-                    filaTotal["Apartado"] = "";
-                    filaTotal["Variable"] = "";
-                    filaTotal["Código"] = "";
-                }
-
-                if (esVistaAnio) {
-                    filaTotal["Total Anual"] = granTotalGeneral;
-                } else {
-                    for (const m of mesesOrdenados) filaTotal[m] = totalesMes[m];
-                    filaTotal["Grand Total"] = granTotalGeneral;
-                }
-
-                datosParaExcel.push(filaTotal);
-
-                const worksheet = XLSX.utils.json_to_sheet(datosParaExcel);
-                worksheet['!cols'] = Object.keys(datosParaExcel[0] || {}).map(key => ({
-                    wch: Math.max(key.length + 4, 12)
-                }));
-                return worksheet;
-            };
-
-            const workbook = XLSX.utils.book_new();
-            const gruposPorAnio = {};
-
-            for (const r of fuenteDeDatos) {
-                const claveAnio = String(r.anio || r.Año || 'Sin_Anio').trim() || 'Sin_Anio';
-                if (!gruposPorAnio[claveAnio]) gruposPorAnio[claveAnio] = [];
-                gruposPorAnio[claveAnio].push(r);
+            const blob = await resp.blob();
+            if (!blob || blob.size === 0) {
+                throw new Error("El archivo CSV llegó vacío.");
             }
 
-            const aniosOrdenados = Object.keys(gruposPorAnio).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
-            const nombresUsados = new Set();
-
-            for (const anioKey of aniosOrdenados) {
-                let baseNombre = String(anioKey).replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'Hoja';
-                let nombreHoja = baseNombre;
-                let idx = 1;
-                while (nombresUsados.has(nombreHoja)) {
-                    const sufijo = `_${idx++}`;
-                    nombreHoja = `${baseNombre.slice(0, 31 - sufijo.length)}${sufijo}`;
-                }
-                nombresUsados.add(nombreHoja);
-
-                const worksheet = construirHojaDesdeRegistros(gruposPorAnio[anioKey]);
-                XLSX.utils.book_append_sheet(workbook, worksheet, nombreHoja);
-            }
-
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
             const fechaDescarga = new Date().toISOString().slice(0, 10);
-            XLSX.writeFile(workbook, `SIS_${nivelAgrupacion.toUpperCase()}_${tipoVistaTemp.toUpperCase()}_${fechaDescarga}.xlsx`);
+            const sufijoAnios = aniosAFiltrar.length ? aniosAFiltrar.join('-') : 'todos';
 
-            if (huboTruncamiento) {
-                alert("El archivo se descargó, pero el servidor limitó parte de los registros en alguna consulta. Para el desagregado completo usa la descarga CSV.");
-            }
+            enlace.href = url;
+            enlace.download = `SIS_${moduloActual}_${nivelAgrupacion}_${sufijoAnios}_${fechaDescarga}.csv`;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            URL.revokeObjectURL(url);
         } catch (error) {
-            console.error("Error al exportar:", error);
-            alert("Ocurrió un error al generar el archivo.");
+            console.error("Error al exportar CSV:", error);
+            alert("Ocurrió un error al descargar el CSV. Revisa el log de PythonAnywhere si el filtro es muy amplio.");
         } finally {
             if (btn) {
                 btn.innerHTML = textoOriginal;
