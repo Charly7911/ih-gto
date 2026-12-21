@@ -495,8 +495,7 @@
             return 'comodin';
         };
 
-        for (let i = 0; i < data.length; i++) {
-            const r = data[i];
+        for (const r of data) {
             const numAnio = Number(r.anio || r.año);
             const jur = r.jurisdiccion ? String(r.jurisdiccion).trim() : 'Sin Especificar';
             const mun = r.municipio ? String(r.municipio).trim() : 'Sin Especificar';
@@ -681,22 +680,39 @@
             const jurisSel = obtenerValoresCheck('.filtro-jurisdiccion:checked, input[name="jurisdicciones"]:checked').map(String);
             const munSel = obtenerValoresCheck('.sis-filtro-municipio:checked, input[name="municipios"]:checked').map(String);
 
-            // 🟢 4. CONSULTA DE DATOS
-            if (esDesagregado) {
-                let variablesAPasar = {};
+            const esModoDesagregadoExcel = (window.modoExportacionTemporal === "desagregado");
+            const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
 
-                if (moduloActual === "todas") {
-                    document.querySelectorAll('.chk-subvar:checked').forEach(chk => {
-                        const modKey = chk.dataset.modulo || "otros";
-                        if (!variablesAPasar[modKey]) variablesAPasar[modKey] = [];
-                        variablesAPasar[modKey].push(chk.value);
-                    });
-                } else {
-                    const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
-                    const listaSubs = Array.from(subvarsModulo).map(chk => chk.value);
-                    if (listaSubs.length > 0) variablesAPasar[moduloActual] = listaSubs;
+            // 🟢 4. RECOLECCIÓN DE VARIABLES SELECCIONADAS (APLICA A AMBOS MODOS)
+            let variablesAPasar = {};
+            const codigosSeleccionados = new Set();
+
+            if (moduloActual === "todas") {
+                document.querySelectorAll('.chk-subvar:checked').forEach(chk => {
+                    const modKey = chk.dataset.modulo || "otros";
+                    const cod = String(chk.value || "").trim();
+                    if (!cod) return;
+                    if (!variablesAPasar[modKey]) variablesAPasar[modKey] = [];
+                    if (!variablesAPasar[modKey].includes(cod)) {
+                        variablesAPasar[modKey].push(cod);
+                    }
+                    codigosSeleccionados.add(cod.toUpperCase());
+                });
+            } else {
+                const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
+                const listaSubs = Array.from(subvarsModulo)
+                    .map(chk => String(chk.value || "").trim())
+                    .filter(Boolean);
+                if (listaSubs.length > 0) {
+                    variablesAPasar[moduloActual] = listaSubs;
+                    listaSubs.forEach(cod => codigosSeleccionados.add(cod.toUpperCase()));
                 }
+            }
 
+            const hayFiltroVariables = codigosSeleccionados.size > 0;
+            const consultarConVariables = esModoDesagregadoExcel || esModoAcumuladoExcel || esDesagregado;
+
+            if (consultarConVariables) {
                 const payload = {
                     modulo: moduloActual,
                     vista_temporal: tipoVistaTemp,
@@ -707,7 +723,7 @@
                     municipios: munSel,
                     variables: variablesAPasar,
                     nivel_agrupacion: nivelAgrupacion,
-                    modo_desglose: modoDesglose
+                    modo_desglose: esModoAcumuladoExcel ? "acumulado" : modoDesglose
                 };
 
                 const resp = await fetch('/sis_primer_nivel/api/filtrar', {
@@ -723,34 +739,39 @@
                 } else {
                     throw new Error(resJson.message || "No se obtuvieron datos.");
                 }
-
             } else {
                 fuenteDeDatos = typeof datosFiltradosSis !== "undefined" ? datosFiltradosSis : [];
             }
 
-            // 🛡️ FILTRADO ESTRICTO LOCAL EN CLIENTE (AÑO, MES, JURISDICCIÓN, MUNICIPIO Y UNIDAD)
+            // 🛡️ FILTRADO ESTRICTO LOCAL (AÑO, MES, GEOGRAFÍA Y VARIABLES EN AMBOS MODOS)
             fuenteDeDatos = fuenteDeDatos.filter(r => {
-                const anioStr = String(r.anio || r.Año || '');
-                const mesStr = String(r.mes || '');
+                const anioStr = String(r.anio || r.Año || '').trim();
+                const mesStr = String(r.mes || '').trim();
 
                 const cumpleAnio = aniosAFiltrar.length === 0 || aniosAFiltrar.includes(anioStr);
                 const cumpleMes = mesesSel.length === 0 || mesesSel.includes(mesStr);
 
                 let cumpleOtros = true;
-                if (!esDesagregado) {
+                if (!consultarConVariables) {
                     const cumpleUnidad = unidadesSel.length === 0 || unidadesSel.includes(String(r.clues || r.id_unidad || r.nombre_unidad));
                     const cumpleJuris = jurisSel.length === 0 || jurisSel.includes(String(r.jurisdiccion));
                     const cumpleMun = munSel.length === 0 || munSel.includes(String(r.municipio));
                     cumpleOtros = cumpleUnidad && cumpleJuris && cumpleMun;
                 }
 
-                return cumpleAnio && cumpleMes && cumpleOtros;
-            });
+                let cumpleVariable = true;
+                if (hayFiltroVariables) {
+                    const codRegistro = String(
+                        r.codigo || r.cve_variable || r.variable || r.id_variable || ''
+                    ).trim().toUpperCase();
+                    // Solo filtra por código si el registro trae ese campo; si viene agregado sin código, no lo descarta
+                    if (codRegistro !== '') {
+                        cumpleVariable = codigosSeleccionados.has(codRegistro);
+                    }
+                }
 
-            if (!fuenteDeDatos || fuenteDeDatos.length === 0) {
-                alert("No hay datos disponibles para exportar con los criterios seleccionados.");
-                return;
-            }
+                return cumpleAnio && cumpleMes && cumpleOtros && cumpleVariable;
+            });
 
             // 🟢 5. CONSTRUCCIÓN OPTIMIZADA DE FILAS
             const nombresMeses = {
@@ -762,8 +783,7 @@
             const mapaMatriz = {};
             const mesesConDatos = new Set();
 
-            for (let i = 0; i < fuenteDeDatos.length; i++) {
-                const r = fuenteDeDatos[i];
+            for (const r of fuenteDeDatos) {
                 const numMes = Number(r.mes);
                 if (!esVistaAnio && numMes) mesesConDatos.add(numMes);
 
@@ -841,8 +861,7 @@
             });
 
             if (esVistaAnio) {
-                for (let i = 0; i < listaRegistros.length; i++) {
-                    const item = listaRegistros[i];
+                for (const item of listaRegistros) {
                     const totalAnio = Math.round(item["Total Anual"] || 0);
                     item["Total Anual"] = totalAnio;
                     granTotalGeneral += totalAnio;
