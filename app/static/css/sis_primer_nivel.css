@@ -2,6 +2,16 @@
    ESTILOS RESPONSIVOS - MÓDULO SIS (PRIMER NIVEL)
 ===================================================== */
 
+:root {
+  --sis-fs-title: clamp(1.05rem, 1.35vw, 1.35rem);
+  --sis-fs-meta: clamp(0.82rem, 0.95vw, 0.95rem);
+  --sis-fs-card-title: clamp(0.82rem, 0.95vw, 0.98rem);
+  --sis-fs-body: clamp(0.8rem, 0.9vw, 0.92rem);
+  --sis-fs-control: clamp(0.78rem, 0.85vw, 0.88rem);
+  --sis-fs-table: clamp(0.76rem, 0.84vw, 0.88rem);
+  --sis-fs-badge: clamp(0.72rem, 0.78vw, 0.82rem);
+}
+
 /* Contenedores de gráficas (mejor que poner max-height al canvas) */
 .chart-box {
   position: relative;
@@ -41,11 +51,49 @@
   overflow-y: auto;
 }
 
+/* Tipografía fluida */
+#sis-title {
+  font-size: var(--sis-fs-title) !important;
+  line-height: 1.25;
+}
+
+#sis-meta {
+  font-size: var(--sis-fs-meta) !important;
+}
+
+.main-content .card-body h6,
+#lblSubvariablesModulo,
+#tituloTabla3 {
+  font-size: var(--sis-fs-card-title) !important;
+}
+
 /* Controles de Evolución Temporal */
 .sis-controls .form-select,
 .sis-controls .btn,
-.sis-controls .btn-group {
-  font-size: 0.72rem;
+.sis-controls .btn-group,
+.sis-controls .dropdown-menu,
+.sis-controls .dropdown-item {
+  font-size: var(--sis-fs-control) !important;
+}
+
+#btnSeleccionarTodasSub,
+#btnDesmarcarTodasSub {
+  font-size: var(--sis-fs-badge) !important;
+}
+
+#contenedorSubvariables,
+#contenedorSubvariables label,
+#contenedorSubvariables summary,
+#infoPaginacion {
+  font-size: var(--sis-fs-body) !important;
+  line-height: 1.35;
+}
+
+#tablaResultados,
+#tablaResultados thead th,
+#tablaEvolucionConsultas,
+#tablaEvolucionConsultas thead th {
+  font-size: var(--sis-fs-table) !important;
 }
 
 @media (min-width: 576px) {
@@ -75,10 +123,6 @@
     max-height: 220px;
   }
 
-  #tablaResultados {
-    font-size: 0.75rem;
-  }
-
   #tablaResultados th,
   #tablaResultados td {
     padding: 4px 6px;
@@ -87,14 +131,19 @@
   .main-content .card-body {
     padding: 10px;
   }
-
-  #sis-title {
-    font-size: 1.1rem;
-  }
 }
 
 /* Celulares */
 @media (max-width: 575.98px) {
+  :root {
+    --sis-fs-title: 1.05rem;
+    --sis-fs-meta: 0.82rem;
+    --sis-fs-card-title: 0.88rem;
+    --sis-fs-body: 0.84rem;
+    --sis-fs-control: 0.84rem;
+    --sis-fs-table: 0.8rem;
+  }
+
   .sis-controls > * {
     flex: 1 1 100%;
   }
