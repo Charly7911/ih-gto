@@ -684,8 +684,8 @@
             const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
             const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
 
-            // 🟢 4. RECOLECCIÓN DE VARIABLES SELECCIONADAS (APLICA A ACUMULADO Y DESAGREGADO)
-            let variablesAPasar = {};
+            // 🟢 4. RECOLECCIÓN DE VARIABLES Y CONSULTA DE DATOS (APLICA A ACUMULADO Y DESAGREGADO)
+            const variablesAPasar = {};
             const codigosSeleccionados = new Set();
 
             if (moduloActual === "todas") {
@@ -713,7 +713,7 @@
             }
 
             const hayFiltroVariables = codigosSeleccionados.size > 0;
-            const debeConsultarApi = esDesagregado || hayFiltroVariables;
+            const debeConsultarApi = esDesagregado || esModoAcumuladoExcel || hayFiltroVariables;
 
             if (debeConsultarApi) {
                 const payload = {
@@ -767,11 +767,21 @@
                     const codRegistro = String(
                         r.codigo || r.cve_variable || r.variable || r.id_variable || ''
                     ).trim().toUpperCase();
-                    cumpleVariable = codRegistro !== '' && codigosSeleccionados.has(codRegistro);
+
+                    if (codRegistro !== '') {
+                        cumpleVariable = codigosSeleccionados.has(codRegistro);
+                    } else if (esModoDesagregadoExcel) {
+                        cumpleVariable = false;
+                    }
                 }
 
                 return cumpleAnio && cumpleMes && cumpleOtros && cumpleVariable;
             });
+
+            if (!fuenteDeDatos || fuenteDeDatos.length === 0) {
+                alert("No hay datos disponibles para exportar con los criterios seleccionados.");
+                return;
+            }
 
             // 🟢 5. CONSTRUCCIÓN OPTIMIZADA DE FILAS
             const nombresMeses = {
@@ -789,7 +799,9 @@
 
                 const anioRegistro = r.anio || 'Sin Año';
                 const nombreJurisdiccion = r.jurisdiccion ? `Jurisdicción ${r.jurisdiccion}` : 'Sin Especificar';
-                const valorMonto = Number(r.total || r.consultas || r.suma || 0);
+                const valorMonto = Number(
+                    r.total ?? r.consultas ?? r.suma ?? r.valor ?? 0
+                );
 
                 let claveUnicaMatriz = "";
 
@@ -868,7 +880,6 @@
                     datosParaExcel.push(item);
                 }
             } else {
-                // Solo se incluirán como columnas los meses que sobrevivieron al filtro
                 mesesOrdenados = Array.from(mesesConDatos).sort((a, b) => a - b).map(m => nombresMeses[m]);
                 for (const m of mesesOrdenados) {
                     totalesMes[m] = 0;
