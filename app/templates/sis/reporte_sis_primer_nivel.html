@@ -733,20 +733,11 @@
                     modo_desglose: esModoAcumuladoExcel ? "acumulado" : "desagregado"
                 };
 
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 45000);
-
-                let resp;
-                try {
-                    resp = await fetch('/sis_primer_nivel/api/filtrar', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                        signal: controller.signal
-                    });
-                } finally {
-                    clearTimeout(timeoutId);
-                }
+                const resp = await fetch('/sis_primer_nivel/api/filtrar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
 
                 if (!resp.ok) {
                     const textoError = await resp.text().catch(() => '');
