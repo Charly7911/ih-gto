@@ -921,6 +921,8 @@
         }
     }
 
+
+    // PARTE 2
     function mostrarCargandoGrafica() { document.getElementById("loaderGraficaTemporal")?.classList.remove("d-none"); }
     function ocultarCargandoGrafica() { document.getElementById("loaderGraficaTemporal")?.classList.add("d-none"); }
 
@@ -1227,7 +1229,7 @@
     }
 
 
-    // PARTE 2
+    // PARTE 3
 
     function renderTablaSis() {
         actualizarEncabezadoSIS(anioActivo);
@@ -1704,6 +1706,41 @@
                 renderGraficaTemporal(copiaDatos);
                 actualizarTablaEvolucion(copiaDatos);
             }
+        });
+
+
+        // 🟢 5. BOTONES TODAS / NINGUNA PARA SUBVARIABLES
+        function setEstadoTodasSubvariables(marcado) {
+            const contenedor = document.getElementById("contenedorSubvariables");
+            if (!contenedor) return;
+
+            contenedor.querySelectorAll(".chk-subvar").forEach((chk) => {
+                chk.checked = marcado;
+            });
+
+            contenedor.querySelectorAll("details.tree-item").forEach((details) => {
+                const chkPadre = details.querySelector(".chk-padre");
+                if (chkPadre) {
+                    chkPadre.checked = marcado;
+                    chkPadre.indeterminate = false;
+                }
+            });
+
+            guardarEstadoVariablesActuales();
+
+            if (typeof window.ejecutarFiltradoSis === "function") {
+                window.ejecutarFiltradoSis();
+            }
+        }
+
+        document.getElementById("btnSeleccionarTodasSub")?.addEventListener("click", (e) => {
+            e.preventDefault();
+            setEstadoTodasSubvariables(true);
+        });
+
+        document.getElementById("btnDesmarcarTodasSub")?.addEventListener("click", (e) => {
+            e.preventDefault();
+            setEstadoTodasSubvariables(false);
         });
 
         document.getElementById("selectModoDesglose")?.addEventListener("change", () => {
