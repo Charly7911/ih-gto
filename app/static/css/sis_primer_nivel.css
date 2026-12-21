@@ -68,12 +68,30 @@
 }
 
 /* Controles de Evolución Temporal */
+.sis-controls {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sis-controls > * {
+  flex: 0 0 auto;
+  width: auto;
+}
+
 .sis-controls .form-select,
 .sis-controls .btn,
 .sis-controls .btn-group,
 .sis-controls .dropdown-menu,
 .sis-controls .dropdown-item {
   font-size: var(--sis-fs-control) !important;
+}
+
+.sis-controls .form-select {
+  width: auto !important;
+  min-width: 120px;
 }
 
 #btnSeleccionarTodasSub,
@@ -144,13 +162,24 @@
     --sis-fs-table: 0.8rem;
   }
 
-  .sis-controls > * {
-    flex: 1 1 100%;
+  .sis-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
   }
 
+  .sis-controls > *,
+  .sis-controls .form-select,
   .sis-controls .btn-group > .btn {
-    width: 100%;
-    justify-content: center;
+    flex: 0 0 auto;
+    width: auto !important;
+    white-space: nowrap;
+  }
+
+  #filtroSisDetalle {
+    max-width: 190px;
   }
 
   .chart-container-large {
