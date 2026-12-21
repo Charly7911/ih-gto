@@ -687,11 +687,7 @@
             const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
             const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
 
-            if (esModoDesagregadoExcel && aniosAFiltrar.length === 0) {
-                alert("Para exportar el Reporte Desagregado sin saturar el servidor, selecciona al menos un Año en los filtros.");
-                return;
-            }
-
+           
             const variablesAPasar = {};
             const codigosSeleccionados = new Set();
 
