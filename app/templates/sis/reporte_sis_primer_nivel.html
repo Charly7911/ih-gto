@@ -1,13 +1,18 @@
 {% extends "layout/base.html" %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sis_primer_nivel.css') }}">
+{% endblock %}
+
 {% block content %}
 <div class="main-content">
-    <div class="container-fluid py-2 px-3">
+    <div class="container-fluid py-2 px-2 px-md-3">
 
         <!-- CABECERA -->
-        <div class="d-flex align-items-center justify-content-between mb-2">
-            <h3 class="mb-0 fs-5 fw-bold text-dark d-flex align-items-center gap-2" id="sis-title">
-                🏥 SIS - Primer Nivel
-                <span id="sis-meta" class="fs-6 text-muted" data-control='{{ control_anual | tojson | safe }}'></span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <h3 class="mb-0 fw-bold text-dark d-flex flex-wrap align-items-center gap-2" id="sis-title">
+                <span>🏥 SIS - Primer Nivel</span>
+                <span id="sis-meta" class="text-muted" data-control='{{ control_anual | tojson | safe }}'></span>
             </h3>
         </div>
 
@@ -19,13 +24,14 @@
         <!-- =======================
             GRÁFICAS SUPERIORES (COMPACTAS)
         ======================= -->
-        <div class="row g-2 mb-3">
+        <div class="row g-2 g-md-3 mb-3">
             <div class="col-12 col-md-6">
                 <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body p-2 text-center">
-                        <h6 class="text-muted fw-bold mb-2" id="tituloGraficaAnio" style="font-size: 12px;">Total
-                            Atenciones por Año</h6>
-                        <div class="chart-box w-100" style="position: relative; height: clamp(180px, 25vh, 200px);">
+                    <div class="card-body p-2 p-md-3 text-center">
+                        <h6 class="text-muted fw-bold mb-2" id="tituloGraficaAnio">
+                            Total Atenciones por Año
+                        </h6>
+                        <div class="chart-box w-100">
                             <canvas id="graficaSisPorAnio"></canvas>
                         </div>
                     </div>
@@ -34,10 +40,11 @@
 
             <div class="col-12 col-md-6">
                 <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body p-2 text-center">
-                        <h6 class="text-muted fw-bold mb-2" id="tituloGraficaSis" style="font-size: 12px;">Indicadores
-                            por Unidad</h6>
-                        <div class="chart-box w-100" style="position: relative; height: clamp(180px, 25vh, 200px);">
+                    <div class="card-body p-2 p-md-3 text-center">
+                        <h6 class="text-muted fw-bold mb-2" id="tituloGraficaSis">
+                            Indicadores por Unidad
+                        </h6>
+                        <div class="chart-box w-100">
                             <canvas id="graficaSis"></canvas>
                         </div>
                     </div>
@@ -49,19 +56,18 @@
             TABLA PRINCIPAL DE RESULTADOS
         ======================= -->
         <div class="card shadow-sm border-0 mb-3">
-            <div class="card-body p-3">
+            <div class="card-body p-2 p-md-3">
                 <!-- 1. PESTAÑAS DE AÑOS -->
-                <ul class="nav nav-tabs nav-tabs-sm mb-2 flex-wrap" id="tabsAnios"></ul>
+                <ul class="nav nav-tabs nav-tabs-sm mb-2 flex-nowrap overflow-auto" id="tabsAnios"></ul>
 
                 <!-- 2. TABLA PRINCIPAL CON SCROLL INTERNO -->
-                <div class="table-responsive border rounded" style="max-height: 260px; overflow-y: auto;">
-                    <table class="table table-striped table-hover table-sm align-middle mb-0" id="tablaResultados"
-                        style="min-width: 1100px;">
-                        <thead class="table-dark sticky-top" style="z-index: 5;">
-                            <tr style="font-size: 0.75rem;">
+                <div class="table-responsive border rounded sis-main-table-box">
+                    <table class="table table-striped table-hover table-sm align-middle mb-0" id="tablaResultados">
+                        <thead class="table-dark sticky-top">
+                            <tr>
                                 <th class="text-center" style="width: 60px;">Año</th>
                                 <th style="width: 100px;">CLUES</th>
-                                <th style="min-width: 150px;">Unidad</th>
+                                <th style="min-width: 160px;">Unidad</th>
                                 <th class="text-center">Consultas</th>
                                 <th class="text-center">Embarazadas</th>
                                 <th class="text-center">Salud Mental</th>
@@ -74,16 +80,17 @@
                                 <th class="text-center">Orientación EDA/IRA</th>
                             </tr>
                         </thead>
-                        <tbody id="tablaSIS" style="font-size: 0.78rem;"></tbody>
+                        <tbody id="tablaSIS"></tbody>
                     </table>
                 </div>
 
                 <!-- 3. SECCIÓN DE PAGINACIÓN -->
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top">
-                    <small class="text-muted" id="infoPaginacion"></small>
+                <div
+                    class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 mt-2 pt-2 border-top">
+                    <small class="text-muted text-center text-sm-start" id="infoPaginacion"></small>
                     <nav aria-label="Navegación de tabla" class="mw-100">
-                        <ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end" id="paginacionTabla"
-                            style="gap: 2px;"></ul>
+                        <ul class="pagination pagination-sm mb-0 flex-wrap justify-content-center justify-content-sm-end gap-1"
+                            id="paginacionTabla"></ul>
                     </nav>
                 </div>
             </div>
@@ -93,20 +100,21 @@
             SECCIÓN DE GRÁFICA TEMPORAL (AMPLIADA)
         ======================= -->
         <div class="card shadow-sm border-0 mb-3">
-            <div class="card-body p-3">
-                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                    <h6 class="fw-bold text-dark mb-0" style="font-size: 13px;">📈 Evolución Temporal SIS</h6>
+            <div class="card-body p-2 p-md-3">
+                <div
+                    class="d-flex flex-column flex-xl-row justify-content-between align-items-stretch align-items-xl-center gap-2 mb-3">
+                    <h6 class="fw-bold text-dark mb-0">📈 Evolución Temporal SIS</h6>
 
-                    <div class="d-flex gap-2 align-items-center flex-wrap ms-auto">
+                    <div class="d-flex flex-wrap gap-2 align-items-center sis-controls">
                         <select id="selectTipoVistaTemporal"
-                            class="form-select form-select-sm w-auto fw-bold text-primary border-primary"
-                            style="font-size: 11px;" onchange="renderGraficaTemporal();">
+                            class="form-select form-select-sm w-100 w-sm-auto fw-bold text-primary border-primary"
+                            onchange="renderGraficaTemporal();">
                             <option value="mes" selected>Vista Mensual</option>
                             <option value="anio">Vista Anual (Acumulado)</option>
                         </select>
 
-                        <select id="filtroSisDetalle" class="form-select form-select-sm w-auto fw-bold"
-                            style="font-size: 11px;">
+                        <select id="filtroSisDetalle" class="form-select form-select-sm w-100 w-sm-auto fw-bold"
+                            title="Módulo o sección">
                             <option value="consultas" selected>Consultas</option>
                             <option value="embarazadas">Embarazadas</option>
                             <option value="mental">Salud Mental</option>
@@ -122,14 +130,14 @@
 
                         <!-- Control de Desglose -->
                         <select id="selectModoDesglose"
-                            class="form-select form-select-sm w-auto fw-bold border-info text-info d-none"
-                            style="font-size: 11px;" onchange="realizarConsultaBackend();">
+                            class="form-select form-select-sm w-100 w-sm-auto fw-bold border-info text-info d-none"
+                            onchange="realizarConsultaBackend();">
                             <option value="acumulado" selected>📊 Acumulado</option>
                             <option value="por_apartado">🔀 Por Apartado</option>
                         </select>
 
                         <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2"
-                            id="btnToggleValoresMensual" style="font-size: 11px;">
+                            id="btnToggleValoresMensual">
                             Mostrar valores
                         </button>
 
@@ -137,12 +145,11 @@
                         <div class="btn-group">
                             <button type="button"
                                 class="btn btn-success btn-sm py-1 px-2 dropdown-toggle d-flex align-items-center gap-1"
-                                style="font-size: 11px;" id="btnExportarExcel" data-bs-toggle="dropdown"
-                                aria-expanded="false">
+                                id="btnExportarExcel" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-file-earmark-excel-fill"></i> Excel
                             </button>
 
-                            <ul class="dropdown-menu dropdown-menu-end shadow" style="font-size: 12px;">
+                            <ul class="dropdown-menu dropdown-menu-end shadow">
                                 <li>
                                     <button type="button" class="dropdown-item d-flex align-items-center gap-2"
                                         onclick="exportarExcelConModo('acumulado')">
@@ -165,12 +172,10 @@
                     </div>
                 </div>
 
-                <!-- 🔑 Contenedor amplio con 'chart-container-large' -->
-                <div class="chart-container chart-container-large w-100"
-                    style="position: relative; height: clamp(300px, 45vh, 420px);">
+                <!-- Contenedor amplio -->
+                <div class="chart-container chart-container-large w-100">
                     <div id="loaderGraficaTemporal"
-                        class="position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 flex-column align-items-center justify-content-center"
-                        style="z-index: 10; border-radius: 6px; display: none;">
+                        class="position-absolute top-0 start-0 w-100 h-100 bg-white bg-opacity-75 flex-column align-items-center justify-content-center sis-loader-temporal">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Cargando...</span>
                         </div>
@@ -181,47 +186,46 @@
                 </div>
 
                 <!-- SECCIÓN INFERIOR DIVIDIDA -->
-                <div class="row mt-3 pt-3 border-top bg-light p-2 rounded mx-0 g-3">
+                <div class="row mt-3 pt-3 border-top bg-light p-2 p-md-3 rounded mx-0 g-3">
                     <!-- ÁRBOL DE VARIABLES -->
-                    <div class="col-lg-7 col-md-12 border-end-lg pe-lg-3">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label font-weight-bold mb-0 text-secondary small fw-bold"
-                                id="lblSubvariablesModulo">
+                    <div class="col-12 col-lg-7 sis-divider-lg pe-lg-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <label class="form-label mb-0 text-secondary fw-bold" id="lblSubvariablesModulo">
                                 📋 Apartados y Variables del Catálogo:
                             </label>
-                            <div>
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0"
-                                    id="btnSeleccionarTodasSub" style="font-size: 10px;">Todas</button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0"
-                                    id="btnDesmarcarTodasSub" style="font-size: 10px;">Ninguna</button>
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-secondary py-0 px-2"
+                                    id="btnSeleccionarTodasSub">Todas</button>
+                                <button type="button" class="btn btn-outline-secondary py-0 px-2"
+                                    id="btnDesmarcarTodasSub">Ninguna</button>
                             </div>
                         </div>
 
-                        <div id="contenedorSubvariables" style="max-height: 250px; overflow-y: auto;"></div>
+                        <div id="contenedorSubvariables" class="sis-tree-box bg-white border rounded p-2"></div>
                     </div>
 
                     <!-- TABLA DEDICADA DE RESUMEN -->
-                    <div class="col-lg-5 col-md-12 ps-lg-3 mt-3 mt-lg-0">
+                    <div class="col-12 col-lg-5 ps-lg-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label font-weight-bold mb-0 text-secondary small fw-bold"
-                                id="tituloTabla3">
+                            <label class="form-label mb-0 text-secondary fw-bold" id="tituloTabla3">
                                 📊 Resumen Acumulado:
                             </label>
                         </div>
 
-                        <div class="table-responsive border rounded" style="max-height: 250px; overflow-y: auto;">
-                            <table class="table table-sm table-striped table-hover border text-center mb-0"
-                                id="tablaEvolucionConsultas" style="font-size: 0.78rem;">
+                        <div class="table-responsive border rounded bg-white sis-summary-box">
+                            <table class="table table-sm table-striped table-hover text-center mb-0"
+                                id="tablaEvolucionConsultas">
                                 <thead class="table-dark sticky-top">
                                     <tr>
-                                        <th style="width: 20%;">Año</th>
-                                        <th id="thDetalleTabla3" style="width: 50%;">Descripción / Concepto</th>
+                                        <th style="width: 18%;">Año</th>
+                                        <th id="thDetalleTabla3" class="text-start" style="width: 52%;">Descripción /
+                                            Concepto</th>
                                         <th style="width: 30%;" class="text-end pe-3">Total Acumulado</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbodyEvolucionConsultas">
                                     <tr>
-                                        <td colspan="3" class="text-muted small">Sin datos cargados</td>
+                                        <td colspan="3" class="text-muted">Sin datos cargados</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -235,6 +239,7 @@
     </div>
 </div>
 
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
@@ -246,8 +251,9 @@
         Chart.register(ChartDataLabels);
     }
 
-
-    /* 1. INYECCIÓN DE DATOS Y VALORES PREDETERMINADOS DESDE FLASK */
+    /* =====================================================
+       1. INYECCIÓN DE DATOS Y ESTADO GLOBAL
+    ===================================================== */
     const controlAnual = JSON.parse('{{ (control_anual | default([])) | tojson | safe }}');
     const sisResultadosIniciales = JSON.parse('{{ (resultados | default([])) | tojson | safe }}');
     const DICCIONARIO_VARIABLES = JSON.parse('{{ (catalogo_variables | default({})) | tojson | safe }}');
@@ -280,13 +286,41 @@
     let graficaSisMensual = null;
     let debounceTimer = null;
 
+    window.modoExportacionTemporal = 'acumulado';
+
     const fmt = (n) => Number(n || 0).toLocaleString("es-MX");
+
+    function clonarSeguro(obj) {
+        if (typeof structuredClone === 'function') {
+            return structuredClone(obj);
+        }
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    /* Helper responsivo compartido para Chart.js */
+    function obtenerConfigGraficaResponsiva(esTemporal = false) {
+        const ancho = window.innerWidth || 1280;
+        const esMovil = ancho < 576;
+        const esLaptop = ancho >= 576 && ancho < 1440;
+
+        return {
+            esMovil,
+            esLaptop,
+            tamEjes: esMovil ? 9 : (esLaptop ? 10 : 12),
+            tamLeyenda: esMovil ? 9 : (esLaptop ? 11 : 13),
+            tamDataLabels: esMovil ? 8 : (esLaptop ? 10 : 11),
+            boxWidthLeyenda: esMovil ? 10 : (esLaptop ? 12 : 16),
+            paddingLeyenda: esMovil ? 6 : 10,
+            pointRadius: esTemporal ? (esMovil ? 2.5 : 4) : (esMovil ? 2 : 3),
+            positionLeyenda: esMovil ? 'bottom' : 'top',
+            maxRotationX: esMovil ? 45 : 0
+        };
+    }
 
     function actualizarEncabezadoSIS(anio) {
         const meta = document.getElementById("sis-meta");
         if (!meta) return;
 
-        // Convertir anio a número para asegurar la coincidencia en .find()
         const registro = controlAnual.find(r => Number(r.anio) === Number(anio));
 
         if (registro) {
@@ -297,13 +331,12 @@
                 if (!isNaN(fechaObj)) {
                     const opciones = { day: 'numeric', month: 'long', year: 'numeric' };
                     let fechaFormateada = fechaObj.toLocaleDateString('es-ES', opciones);
-                    fechaFormateada = fechaFormateada.replace(/de ([a-z])/g, (match, p1) => `de ${p1.toUpperCase()}`);
+                    fechaFormateada = fechaFormateada.replace(/de ([a-z])/g, (_, p1) => `de ${p1.toUpperCase()}`);
                     textoFecha = `Actualizado al ${fechaFormateada}`;
                 } else {
                     textoFecha = `Actualizado al ${registro.fecha_actualizacion}`;
                 }
             }
-            // Construir el texto final
             const estatus = registro.estatus ? ` · ${registro.estatus}` : "";
             meta.textContent = textoFecha ? ` | ${textoFecha}${estatus}` : "";
         } else {
@@ -319,8 +352,9 @@
         }
     }
 
-    /* 2. RENDERIZADO DEL ÁRBOL TIPO TREEVIEW */
-
+    /* =====================================================
+       2. RENDERIZADO DEL ÁRBOL TIPO TREEVIEW
+    ===================================================== */
     function renderSubvariables() {
         const modulo = document.getElementById("filtroSisDetalle")?.value || "consultas";
         const contenedor = document.getElementById("contenedorSubvariables");
@@ -330,11 +364,9 @@
 
         const modulosAProcesar = modulo === "todas" ? Object.keys(DICCIONARIO_VARIABLES) : [modulo];
         const mapaApartados = {};
-
         const seleccionadasTodas = modulo === "todas" ? (variablesPersonalizadasEstado["todas"] || []) : null;
 
-        // 1. Recorrer la estructura del catálogo (DICCIONARIO_VARIABLES)
-        modulosAProcesar.forEach((modKey) => {
+        for (const modKey of modulosAProcesar) {
             const estructuraModulo = DICCIONARIO_VARIABLES[modKey] || [];
 
             if (modulo !== "todas" && !variablesPersonalizadasEstado[modKey] && VARIABLES_DEFAULT[modKey]) {
@@ -345,8 +377,7 @@
                 ? seleccionadasTodas
                 : (variablesPersonalizadasEstado[modKey] || []);
 
-            estructuraModulo.forEach((grupo) => {
-                // Limpieza de clave para evitar pérdida por espacios o formateos
+            for (const grupo of estructuraModulo) {
                 const keyApartado = String(grupo.apartado).trim();
 
                 if (!mapaApartados[keyApartado]) {
@@ -357,29 +388,27 @@
                     };
                 }
 
-                (grupo.variables || []).forEach(v => {
+                for (const v of (grupo.variables || [])) {
                     if (!mapaApartados[keyApartado].variables.some(exist => exist.codigo === v.codigo)) {
                         mapaApartados[keyApartado].variables.push({
                             ...v,
-                            modKey: modKey,
+                            modKey,
                             isChecked: seleccionadasModulo.includes(v.codigo)
                         });
                     }
-                });
-            });
-        });
+                }
+            }
+        }
 
-        // 2. ORDENAMIENTO NATURAL (Mantiene el orden correcto para '02', '08', '144', etc.)
         const listaApartados = Object.values(mapaApartados).sort((a, b) => {
             return a.apartado.localeCompare(b.apartado, undefined, { numeric: true, sensitivity: 'base' });
         });
 
         let totalVariables = 0;
         const ulRaiz = document.createElement("ul");
-        ulRaiz.className = "list-unstyled ms-2 mb-0 font-monospace";
-        ulRaiz.style.fontSize = "0.85rem";
+        ulRaiz.className = "list-unstyled ms-2 mb-0 font-monospace sis-tree-list";
 
-        listaApartados.forEach((grupo) => {
+        for (const grupo of listaApartados) {
             const varsGrupo = grupo.variables || [];
             totalVariables += varsGrupo.length;
 
@@ -391,31 +420,30 @@
             const hayAlgunasMarcadas = marcadasCount > 0 && !estanTodasMarcadas;
 
             liApartado.innerHTML = `
-        <details class="tree-item">
-            <summary class="d-flex align-items-center gap-2 py-1 user-select-none" style="cursor: pointer;">
-                <input type="checkbox" class="form-check-input my-0 chk-padre" ${estanTodasMarcadas ? 'checked' : ''}>
-                <span class="fw-bold text-dark">Apartado ${grupo.apartado} ${grupo.descripcion ? '— ' + grupo.descripcion : ''}</span>
-            </summary>
-            <ul class="list-unstyled ms-4 ps-2 border-start border-secondary-subtle my-1">
-                ${varsGrupo.map(v => `
-                    <li class="d-flex align-items-center gap-2 py-1">
-                        <input type="checkbox" class="form-check-input my-0 chk-subvar" data-modulo="${v.modKey}" id="sub_${v.codigo}" value="${v.codigo}" ${v.isChecked ? 'checked' : ''}>
-                        <label for="sub_${v.codigo}" class="mb-0 text-secondary" style="cursor: pointer;">
-                            <strong>${v.codigo}</strong> ${v.nombre}
-                        </label>
-                    </li>
-                `).join('')}
-            </ul>
-        </details>`;
+                <details class="tree-item">
+                    <summary class="d-flex align-items-center gap-2 py-1 user-select-none" style="cursor: pointer;">
+                        <input type="checkbox" class="form-check-input my-0 chk-padre" ${estanTodasMarcadas ? 'checked' : ''}>
+                        <span class="fw-bold text-dark">Apartado ${grupo.apartado} ${grupo.descripcion ? '— ' + grupo.descripcion : ''}</span>
+                    </summary>
+                    <ul class="list-unstyled ms-4 ps-2 border-start border-secondary-subtle my-1">
+                        ${varsGrupo.map(v => `
+                            <li class="d-flex align-items-center gap-2 py-1">
+                                <input type="checkbox" class="form-check-input my-0 chk-subvar" data-modulo="${v.modKey}" id="sub_${v.codigo}" value="${v.codigo}" ${v.isChecked ? 'checked' : ''}>
+                                <label for="sub_${v.codigo}" class="mb-0 text-secondary" style="cursor: pointer;">
+                                    <strong>${v.codigo}</strong> ${v.nombre}
+                                </label>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </details>`;
 
-            // Asignar estado indeterminado si existen variables parcialmente seleccionadas
             const chkPadreElement = liApartado.querySelector('.chk-padre');
             if (chkPadreElement && hayAlgunasMarcadas) {
                 chkPadreElement.indeterminate = true;
             }
 
             ulRaiz.appendChild(liApartado);
-        });
+        }
 
         if (lbl) {
             const nombreVista = modulo === "todas" ? "Todas las Secciones" : modulo;
@@ -434,16 +462,14 @@
 
         if (modulo === "todas") {
             variablesPersonalizadasEstado["todas"] = [];
-            contenedor.querySelectorAll('.chk-subvar:checked').forEach(cb => {
+            for (const cb of contenedor.querySelectorAll('.chk-subvar:checked')) {
                 if (!variablesPersonalizadasEstado["todas"].includes(cb.value)) {
                     variablesPersonalizadasEstado["todas"].push(cb.value);
                 }
-            });
+            }
         } else {
-            const modulosAProcesar = [modulo];
-            modulosAProcesar.forEach(mod => { variablesPersonalizadasEstado[mod] = []; });
-
-            contenedor.querySelectorAll('.chk-subvar:checked').forEach(cb => {
+            variablesPersonalizadasEstado[modulo] = [];
+            for (const cb of contenedor.querySelectorAll('.chk-subvar:checked')) {
                 const mod = cb.getAttribute('data-modulo');
                 if (mod) {
                     if (!variablesPersonalizadasEstado[mod]) variablesPersonalizadasEstado[mod] = [];
@@ -451,7 +477,7 @@
                         variablesPersonalizadasEstado[mod].push(cb.value);
                     }
                 }
-            });
+            }
         }
     }
 
@@ -463,7 +489,9 @@
         return Array.isArray(variablesPersonalizadasEstado[modulo]) && variablesPersonalizadasEstado[modulo].length > 0;
     }
 
-    /* 3. PROCESAMIENTO Y FILTRADO */
+    /* =====================================================
+       3. PROCESAMIENTO, CARGA Y EXPORTACIÓN EXCEL
+    ===================================================== */
     function agruparDatos(data) {
         if (!data || !Array.isArray(data)) return [];
 
@@ -471,14 +499,12 @@
         const nivelAgrupacion = document.getElementById('selectNivelAgrupacion')?.value || 'clues';
         const moduloActual = document.getElementById("filtroSisDetalle")?.value || "todas";
 
-        // Columnas exactas que existen físicamente en la tabla HTML
         const campos = [
             'consultas', 'embarazadas', 'mental', 'bucal', 'tamiz',
             'planificacion_familiar', 'detecciones', 'detecciones_cardiometabolicas',
             'orientacion_lac_des_obe', 'orientacion_eda_ira'
         ];
 
-        // Clasificación estricta según la descripción
         const normalizarApartado = (desc) => {
             const text = (desc || '').toLowerCase();
             if (text.includes('consulta')) return 'consultas';
@@ -491,7 +517,6 @@
             if (text.includes('detec')) return 'detecciones';
             if (text.includes('lactan') || text.includes('nutri') || text.includes('obes')) return 'orientacion_lac_des_obe';
             if (text.includes('eda') || text.includes('ira')) return 'orientacion_eda_ira';
-
             return 'comodin';
         };
 
@@ -527,19 +552,14 @@
                 };
             }
 
-            // 1. Acumulación segura de las columnas estándar
-            campos.forEach(c => {
+            for (const c of campos) {
                 mapa[key][c] += Number(r[c]) || 0;
-            });
+            }
 
-            // 2. Manejo de valores genéricos cuando la respuesta de la API viene desagregada
             const sumaEstandar = campos.reduce((acc, c) => acc + (Number(r[c]) || 0), 0);
             const valorGenerico = Number(r.total || r.valor || r.suma || 0);
 
             if (sumaEstandar === 0 && valorGenerico > 0) {
-
-                // Primero intentamos identificar el apartado REAL
-                // que viene desde el backend.
                 const descripcion =
                     r.descripcion_apartado ||
                     r.apartado ||
@@ -549,14 +569,10 @@
 
                 let campoDestino = normalizarApartado(descripcion);
 
-                // Si el backend ya manda explícitamente el nombre
-                // de la columna, respetarlo.
                 if (r.campo && campos.includes(String(r.campo).trim())) {
                     campoDestino = String(r.campo).trim();
                 }
 
-                // SOLO si no pudimos identificar el apartado,
-                // usamos el módulo seleccionado como último recurso.
                 if (!campos.includes(campoDestino)) {
                     if (moduloActual !== 'todas' && campos.includes(moduloActual)) {
                         campoDestino = moduloActual;
@@ -565,17 +581,12 @@
                     }
                 }
 
-                mapa[key][campoDestino] =
-                    (mapa[key][campoDestino] || 0) + valorGenerico;
+                mapa[key][campoDestino] = (mapa[key][campoDestino] || 0) + valorGenerico;
             }
         }
 
         return Object.values(mapa);
     }
-
-    // Variable global para capturar el modo seleccionado
-    window.modoExportacionTemporal = 'acumulado';
-
 
     async function cargarDatosTablaPrincipal() {
         const miId = ++idPeticionPrincipal;
@@ -598,7 +609,7 @@
             if (!resp.ok) throw new Error("Error en la respuesta de la API");
 
             const res = await resp.json();
-            if (miId !== idPeticionPrincipal) return; // descarta respuestas obsoletas
+            if (miId !== idPeticionPrincipal) return;
 
             if (res.status === "success") {
                 datosFiltradosSis = res.data || [];
@@ -618,8 +629,6 @@
         exportarFiltradoExcel();
     }
 
-
-
     async function exportarFiltradoExcel() {
         const btn = document.getElementById("btnExportarExcel");
         const textoOriginal = btn ? btn.innerHTML : '';
@@ -632,7 +641,6 @@
         try {
             const moduloActual = document.getElementById("filtroSisDetalle")?.value || "consultas";
 
-            // 🟢 1. OBTENCIÓN DEL NIVEL SELECCIONADO
             let nivelAgrupacion = "clues";
             const selectNivel = document.getElementById("selectNivel")
                 || document.getElementById("filtroNivel")
@@ -650,7 +658,6 @@
             else if (nivelAgrupacion.includes("muni")) nivelAgrupacion = "municipio";
             else nivelAgrupacion = "clues";
 
-            // 🟢 2. DETECTAR VISTA TEMPORAL Y MODO DESGLOSE
             const selectVistaElem = document.getElementById("selectTipoVistaTemporal") || document.getElementById("selectVista");
             const tipoVistaTemp = selectVistaElem ? selectVistaElem.value : "mes";
             const esVistaAnio = (tipoVistaTemp === "anio");
@@ -663,18 +670,16 @@
 
             let fuenteDeDatos = [];
 
-            // 🟢 3. RECOLECCIÓN DE FILTROS DE LA INTERFAZ
             const obtenerValoresCheck = (selector) => {
                 const nodos = document.querySelectorAll(selector);
                 const res = [];
-                for (let i = 0; i < nodos.length; i++) {
-                    if (nodos[i].checked) res.push(nodos[i].value.trim());
+                for (const nodo of nodos) {
+                    if (nodo.checked) res.push(nodo.value.trim());
                 }
                 return res;
             };
 
-            // Normalización a String para comparación exacta
-            let aniosAFiltrar = obtenerValoresCheck('.filtro-anio:checked, input[name="anios"]:checked').map(String);
+            const aniosAFiltrar = obtenerValoresCheck('.filtro-anio:checked, input[name="anios"]:checked').map(String);
             const mesesSel = obtenerValoresCheck('.filtro-mes:checked, input[name="meses"]:checked').map(String);
             const unidadesSel = obtenerValoresCheck('.filtro-unidad:checked, input[name="unidades"]:checked').map(String);
             const jurisSel = obtenerValoresCheck('.filtro-jurisdiccion:checked, input[name="jurisdicciones"]:checked').map(String);
@@ -684,7 +689,6 @@
             const esModoAcumuladoExcel = (window.modoExportacionTemporal === "acumulado");
             const incluirColumnasVariable = esModoDesagregadoExcel || (!esModoAcumuladoExcel && esDesagregado);
 
-            // 🟢 4. RECOLECCIÓN DE VARIABLES Y CONSULTA DE DATOS (APLICA A ACUMULADO Y DESAGREGADO)
             const variablesAPasar = {};
             const codigosSeleccionados = new Set();
 
@@ -743,10 +747,9 @@
                     throw new Error(resJson.message || "No se obtuvieron datos.");
                 }
             } else {
-                fuenteDeDatos = typeof datosFiltradosSis !== "undefined" ? datosFiltradosSis : [];
+                fuenteDeDatos = Array.isArray(datosFiltradosSis) ? datosFiltradosSis : [];
             }
 
-            // 🛡️ FILTRADO ESTRICTO LOCAL (AÑO, MES, GEOGRAFÍA Y VARIABLES EN AMBOS MODOS)
             fuenteDeDatos = fuenteDeDatos.filter(r => {
                 const anioStr = String(r.anio || r.Año || '').trim();
                 const mesStr = String(r.mes || '').trim();
@@ -783,7 +786,6 @@
                 return;
             }
 
-            // 🟢 5. CONSTRUCCIÓN OPTIMIZADA DE FILAS
             const nombresMeses = {
                 1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril",
                 5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto",
@@ -799,9 +801,7 @@
 
                 const anioRegistro = r.anio || 'Sin Año';
                 const nombreJurisdiccion = r.jurisdiccion ? `Jurisdicción ${r.jurisdiccion}` : 'Sin Especificar';
-                const valorMonto = Number(
-                    r.total ?? r.consultas ?? r.suma ?? r.valor ?? 0
-                );
+                const valorMonto = Number(r.total ?? r.consultas ?? r.suma ?? r.valor ?? 0);
 
                 let claveUnicaMatriz = "";
 
@@ -817,14 +817,12 @@
                     } else {
                         claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'S/M'}_${r.nombre_unidad || r.clues || 'S/U'}_${apartado}_${variable}_${codigoVar}`;
                     }
+                } else if (nivelAgrupacion === "jurisdiccion") {
+                    claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}`;
+                } else if (nivelAgrupacion === "municipio") {
+                    claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}`;
                 } else {
-                    if (nivelAgrupacion === "jurisdiccion") {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}`;
-                    } else if (nivelAgrupacion === "municipio") {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}`;
-                    } else {
-                        claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}_${r.nombre_unidad || r.clues || 'S/U'}`;
-                    }
+                    claveUnicaMatriz = `${anioRegistro}_${nombreJurisdiccion}_${r.municipio || 'Sin Especificar'}_${r.nombre_unidad || r.clues || 'S/U'}`;
                 }
 
                 if (!mapaMatriz[claveUnicaMatriz]) {
@@ -859,11 +857,9 @@
                 }
             }
 
-            // 🟢 6. CONSTRUCCIÓN DE LA TABLA Y TOTALES
             const datosParaExcel = [];
             let granTotalGeneral = 0;
             const listaRegistros = Object.values(mapaMatriz);
-
             const totalesMes = {};
             let mesesOrdenados = [];
 
@@ -881,9 +877,7 @@
                 }
             } else {
                 mesesOrdenados = Array.from(mesesConDatos).sort((a, b) => a - b).map(m => nombresMeses[m]);
-                for (const m of mesesOrdenados) {
-                    totalesMes[m] = 0;
-                }
+                for (const m of mesesOrdenados) totalesMes[m] = 0;
 
                 for (const item of listaRegistros) {
                     const fila = { ...item };
@@ -900,7 +894,6 @@
                 }
             }
 
-            // 🟢 FILA TOTAL GENERAL
             const filaTotal = {
                 "Año": "",
                 "Entidad": "Grand Total",
@@ -924,15 +917,12 @@
             if (esVistaAnio) {
                 filaTotal["Total Anual"] = granTotalGeneral;
             } else {
-                for (const m of mesesOrdenados) {
-                    filaTotal[m] = totalesMes[m];
-                }
+                for (const m of mesesOrdenados) filaTotal[m] = totalesMes[m];
                 filaTotal["Grand Total"] = granTotalGeneral;
             }
 
             datosParaExcel.push(filaTotal);
 
-            // 🟢 7. GENERACIÓN DEL EXCEL
             const worksheet = XLSX.utils.json_to_sheet(datosParaExcel);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Reporte SIS");
@@ -943,7 +933,6 @@
 
             const fechaDescarga = new Date().toISOString().slice(0, 10);
             XLSX.writeFile(workbook, `SIS_${nivelAgrupacion.toUpperCase()}_${tipoVistaTemp.toUpperCase()}_${fechaDescarga}.xlsx`);
-
         } catch (error) {
             console.error("Error al exportar:", error);
             alert("Ocurrió un error al generar el archivo.");
@@ -952,71 +941,65 @@
                 btn.innerHTML = textoOriginal;
                 btn.disabled = false;
             }
+            window.modoExportacionTemporal = null;
         }
     }
 
+    /* =====================================================
+       4. CONSULTA BACKEND, VISTAS Y TABLA RESUMEN
+    ===================================================== */
+    function mostrarCargandoGrafica() {
+        document.getElementById("loaderGraficaTemporal")?.classList.remove("d-none");
+    }
 
-    // PARTE 2
-    function mostrarCargandoGrafica() { document.getElementById("loaderGraficaTemporal")?.classList.remove("d-none"); }
-    function ocultarCargandoGrafica() { document.getElementById("loaderGraficaTemporal")?.classList.add("d-none"); }
-
-
+    function ocultarCargandoGrafica() {
+        document.getElementById("loaderGraficaTemporal")?.classList.add("d-none");
+    }
 
     async function realizarConsultaBackend() {
         mostrarCargandoGrafica();
-
         const miId = ++idPeticionActual;
 
-        if (!hayVariablesSeleccionadas()) {
-
-            datosGraficaTemporal = [];
-            renderGraficaTemporal();
-            actualizarTablaEvolucion();
-            return;
-        }
-
-        const moduloActual = document.getElementById("filtroSisDetalle")?.value || "consultas";
-        const modoDesglose = document.getElementById("selectModoDesglose")?.value || "por_apartado";
-
-        let variablesAPasar = {};
-
-        if (moduloActual === "todas") {
-            const subvarsChecked = document.querySelectorAll('.chk-subvar:checked');
-
-            subvarsChecked.forEach(chk => {
-                const modKey = chk.dataset.modulo || "otros";
-                const codVariable = chk.value;
-
-                if (!variablesAPasar[modKey]) {
-                    variablesAPasar[modKey] = [];
-                }
-                variablesAPasar[modKey].push(codVariable);
-            });
-        } else {
-            const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
-            variablesAPasar[moduloActual] = Array.from(subvarsModulo).map(chk => chk.value);
-        }
-
-        if (Object.keys(variablesAPasar).length === 0 || !Object.values(variablesAPasar).some(arr => arr.length > 0)) {
-
-            datosGraficaTemporal = [];
-            renderGraficaTemporal();
-            actualizarTablaEvolucion();
-            return;
-        }
-
-        const payload = {
-            unidades: window.getUnidadesSeleccionadas?.() || [],
-            jurisdicciones: window.getJurisdiccionesSeleccionadas?.() || [],
-            municipios: window.getMunicipiosSeleccionados?.() || [],
-            anios: window.getAniosSeleccionados?.() || [],
-            meses: window.getMesesSeleccionados?.() || [],
-            modo_desglose: modoDesglose,
-            variables: variablesAPasar
-        };
-
-
         try {
+            if (!hayVariablesSeleccionadas()) {
+                datosGraficaTemporal = [];
+                renderGraficaTemporal();
+                actualizarTablaEvolucion();
+                return;
+            }
+
+            const moduloActual = document.getElementById("filtroSisDetalle")?.value || "consultas";
+            const modoDesglose = document.getElementById("selectModoDesglose")?.value || "por_apartado";
+            const variablesAPasar = {};
+
+            if (moduloActual === "todas") {
+                for (const chk of document.querySelectorAll('.chk-subvar:checked')) {
+                    const modKey = chk.dataset.modulo || "otros";
+                    if (!variablesAPasar[modKey]) variablesAPasar[modKey] = [];
+                    variablesAPasar[modKey].push(chk.value);
+                }
+            } else {
+                const subvarsModulo = document.querySelectorAll(`.chk-subvar[data-modulo="${moduloActual}"]:checked`);
+                variablesAPasar[moduloActual] = Array.from(subvarsModulo).map(chk => chk.value);
+            }
+
+            if (Object.keys(variablesAPasar).length === 0 || !Object.values(variablesAPasar).some(arr => arr.length > 0)) {
+                datosGraficaTemporal = [];
+                renderGraficaTemporal();
+                actualizarTablaEvolucion();
+                return;
+            }
+
+            const payload = {
+                unidades: window.getUnidadesSeleccionadas?.() || [],
+                jurisdicciones: window.getJurisdiccionesSeleccionadas?.() || [],
+                municipios: window.getMunicipiosSeleccionados?.() || [],
+                anios: window.getAniosSeleccionados?.() || [],
+                meses: window.getMesesSeleccionados?.() || [],
+                modo_desglose: modoDesglose,
+                variables: variablesAPasar
+            };
+
             const resp = await fetch("/sis_primer_nivel/api/filtrar", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1026,25 +1009,19 @@
             if (!resp.ok) throw new Error("Error en la respuesta de la API");
 
             const res = await resp.json();
-
-            if (miId !== idPeticionActual) {
-
-                return;
-            }
-
+            if (miId !== idPeticionActual) return;
 
             if (res.status === "success") {
-                const datos = res.data || [];
-
-                // Gráfica temporal + tabla de evolución
-                datosGraficaTemporal = datos;
+                datosGraficaTemporal = res.data || [];
                 renderGraficaTemporal();
                 actualizarTablaEvolucion();
-
-
             }
         } catch (err) {
-
+            console.error("Error al consultar backend SIS:", err);
+        } finally {
+            if (miId === idPeticionActual) {
+                ocultarCargandoGrafica();
+            }
         }
     }
 
@@ -1053,30 +1030,19 @@
     };
 
     function actualizarVistas() {
-        // 1. Guardamos los datos desglosados originales intactos
-        const datosDesglosadosOriginales = JSON.parse(JSON.stringify(datosFiltradosSis || []));
-
-        // 2. Agrupamos para las vistas que lo requieren
+        const datosDesglosadosOriginales = clonarSeguro(datosFiltradosSis || []);
         datosActuales = agruparDatos(datosFiltradosSis);
         paginaActual = 1;
 
         renderTabsAnios(datosActuales);
         renderTablaSis();
         renderGraficaPorAnio(datosActuales);
-        renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio) === Number(anioActivo)));
-
-        // 🟢 CLAVE DEL ARREGLO: Se pasa la copia limpia con el desglose intacto por apartado
+        renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio || r.año) === Number(anioActivo)));
         renderGraficaTemporal(datosDesglosadosOriginales);
-
-        // 🟢 NUEVA INTEGRACIÓN
         actualizarTablaEvolucion(datosDesglosadosOriginales);
         ocultarCargandoGrafica();
     }
 
-
-
-
-    // 🟢 Cambiado: Ahora por defecto consume datosGraficaTemporal en lugar de datosFiltradosSis
     function actualizarTablaEvolucion(data = datosGraficaTemporal) {
         const tbody = document.getElementById("tbodyEvolucionConsultas");
         if (!tbody) return;
@@ -1086,7 +1052,6 @@
             return;
         }
 
-        // Captura de selectores y filtros
         const selectModulo = document.getElementById("filtroSisDetalle");
         const valModulo = selectModulo?.value || "consultas";
         const textoModuloSel = selectModulo?.options[selectModulo.selectedIndex]?.text?.toUpperCase() || "MÓDULO";
@@ -1098,7 +1063,6 @@
         let modoAgrupamiento = "";
         let etiquetaColumna = "";
 
-        // 🟢 REGLA 1: Prioridad a filtros geográficos del menú lateral
         if (unidsSel.length > 0) {
             modoAgrupamiento = "unidad";
             etiquetaColumna = "Unidad Médica";
@@ -1108,9 +1072,7 @@
         } else if (jurisSel.length > 0) {
             modoAgrupamiento = "jurisdiccion";
             etiquetaColumna = "Jurisdicción";
-        }
-        // 🟢 REGLA 2 y 3: Si no hay filtros geográficos, evaluar el select de Módulo
-        else if (valModulo !== "todas") {
+        } else if (valModulo !== "todas") {
             modoAgrupamiento = "modulo_unico";
             etiquetaColumna = `Módulo (${textoModuloSel})`;
         } else {
@@ -1118,7 +1080,6 @@
             etiquetaColumna = "Descripción del Apartado";
         }
 
-        // Actualizar dinámicamente los encabezados HTML de la tabla
         const elThDetalle = document.getElementById("thDetalleTabla3");
         const elTituloTabla = document.getElementById("tituloTabla3");
 
@@ -1134,16 +1095,15 @@
         const obtenerSumaFila = (r) => {
             if (valModulo === "todas") {
                 let suma = 0;
-                camposApartados.forEach(c => { suma += Number(r[c]) || 0; });
+                for (const c of camposApartados) suma += Number(r[c]) || 0;
                 return suma > 0 ? suma : Number(r.total || r.valor || r.suma || 0);
             }
             return Number(r[valModulo]) || Number(r.comodin) || Number(r.total) || Number(r.valor) || 0;
         };
 
-        // Agrupamiento de datos
         const resumen = {};
 
-        data.forEach(r => {
+        for (const r of data) {
             const anio = Number(r.anio || r.año) || "S/A";
             let clave = "";
             let conceptoLabel = "";
@@ -1153,48 +1113,36 @@
                     conceptoLabel = String(r.jurisdiccion || r.nom_jurisdiccion || (r.id_jurisdiccion ? `Jurisdicción ${r.id_jurisdiccion}` : "Sin Jurisdicción"));
                     clave = `${conceptoLabel}_${anio}`;
                     break;
-
                 case "municipio":
                     conceptoLabel = String(r.municipio || r.nom_municipio || (r.id_municipio ? `Municipio ${r.id_municipio}` : "Sin Municipio"));
                     clave = `${conceptoLabel}_${anio}`;
                     break;
-
                 case "unidad":
                     conceptoLabel = String(r.unidad || r.nom_unidad || r.clues || (r.id_unidad ? `Unidad ${r.id_unidad}` : "Sin Unidad"));
                     clave = `${conceptoLabel}_${anio}`;
                     break;
-
                 case "modulo_unico":
                     conceptoLabel = String(textoModuloSel);
                     clave = `${conceptoLabel}_${anio}`;
                     break;
-
                 case "apartado":
-                default:
+                default: {
                     const numAp = r.id_apartado || r.apartado || r.num_apartado;
                     conceptoLabel = String(r.descripcion_apartado || (numAp ? `Apartado ${numAp}` : "Sin Clasificar"));
                     clave = `${conceptoLabel}_${anio}`;
                     break;
+                }
             }
 
             if (!resumen[clave]) {
-                resumen[clave] = {
-                    concepto: conceptoLabel,
-                    anio: anio,
-                    total: 0
-                };
+                resumen[clave] = { concepto: conceptoLabel, anio, total: 0 };
             }
-
             resumen[clave].total += obtenerSumaFila(r);
-        });
+        }
 
-        // 🛠️ ORDENACIÓN CORREGIDA: Conversión explícita a String antes del localeCompare
         const listaOrdenada = Object.values(resumen).sort((a, b) => {
             if (b.anio !== a.anio) return Number(b.anio) - Number(a.anio);
-
-            const conceptoA = String(a.concepto || '');
-            const conceptoB = String(b.concepto || '');
-            return conceptoA.localeCompare(conceptoB);
+            return String(a.concepto || '').localeCompare(String(b.concepto || ''));
         });
 
         if (listaOrdenada.length === 0) {
@@ -1202,33 +1150,31 @@
             return;
         }
 
-        // Renderizar filas en el <tbody>
         tbody.innerHTML = listaOrdenada.map(r => `
-        <tr>
-            <td class="text-center fw-bold">${r.anio}</td>
-            <td class="text-start">${r.concepto}</td>
-            <td class="text-end fw-bold pe-3">${typeof fmt === "function" ? fmt(r.total) : r.total.toLocaleString()}</td>
-        </tr>
-    `).join('');
+            <tr>
+                <td class="text-center fw-bold">${r.anio}</td>
+                <td class="text-start">${r.concepto}</td>
+                <td class="text-end fw-bold pe-3">${fmt(r.total)}</td>
+            </tr>
+        `).join('');
     }
 
-
-    /* 4. TABLA Y PAGINACIÓN */
+    /* =====================================================
+       5. PESTAÑAS, TABLA PRINCIPAL Y GRÁFICAS CHART.JS
+    ===================================================== */
     function renderTabsAnios(data) {
         const tabs = document.getElementById("tabsAnios");
         if (!tabs) return;
 
-        if (!data || !Array.isArray(data) || data.length === 0) {
+        if (!Array.isArray(data) || data.length === 0) {
             anioActivo = null;
             tabs.innerHTML = "";
             return;
         }
 
-        // 🛠️ EXTRACCIÓN Y ORDENACIÓN BLINDADA
-        // Captura 'anio' o 'año', convierte a número válido y ordena descendentemente
         const anios = [...new Set(data.map(r => Number(r.anio || r.año)))]
             .filter(a => !isNaN(a) && a > 0)
-            .sort((a, b) => Number(b) - Number(a));
+            .sort((a, b) => b - a);
 
         if (anios.length === 0) {
             anioActivo = null;
@@ -1241,29 +1187,24 @@
         }
 
         tabs.innerHTML = anios.map(anio => `
-        <li class="nav-item">
-            <button class="nav-link ${Number(anio) === Number(anioActivo) ? 'active' : ''}" data-anio="${anio}">${anio}</button>
-        </li>
-    `).join('');
+            <li class="nav-item">
+                <button type="button" class="nav-link ${Number(anio) === Number(anioActivo) ? 'active' : ''}" data-anio="${anio}">${anio}</button>
+            </li>
+        `).join('');
 
-        tabs.querySelectorAll("button").forEach(btn => {
+        for (const btn of tabs.querySelectorAll("button")) {
             btn.addEventListener("click", (e) => {
-                tabs.querySelectorAll(".nav-link").forEach(b => b.classList.remove("active"));
-                e.target.classList.add("active");
+                for (const b of tabs.querySelectorAll(".nav-link")) b.classList.remove("active");
+                e.currentTarget.classList.add("active");
 
-                anioActivo = Number(e.target.getAttribute("data-anio"));
+                anioActivo = Number(e.currentTarget.getAttribute("data-anio"));
                 paginaActual = 1;
 
-                if (typeof renderTablaSis === "function") renderTablaSis();
-                if (typeof renderGraficaPorUnidad === "function" && Array.isArray(datosActuales)) {
-                    renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio || r.año) === Number(anioActivo)));
-                }
+                renderTablaSis();
+                renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio || r.año) === Number(anioActivo)));
             });
-        });
+        }
     }
-
-
-    // PARTE 3
 
     function renderTablaSis() {
         actualizarEncabezadoSIS(anioActivo);
@@ -1273,7 +1214,6 @@
 
         if (!tbody || !paginacion) return;
 
-        // Normalización de tipo para comparación estricta segura
         const datosFiltrados = datosActuales.filter(r => Number(r.anio) === Number(anioActivo));
         const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
         const paginaDatos = datosFiltrados.slice(inicio, inicio + FILAS_POR_PAGINA);
@@ -1303,7 +1243,7 @@
         const totalPaginas = Math.ceil(datosFiltrados.length / FILAS_POR_PAGINA);
         let paginasHTML = "";
         for (let i = 1; i <= totalPaginas; i++) {
-            paginasHTML += `<li class="page-item ${i === paginaActual ? "active" : ""}"><button class="page-link" onclick="cambiarPagina(${i})">${i}</button></li>`;
+            paginasHTML += `<li class="page-item ${i === paginaActual ? "active" : ""}"><button type="button" class="page-link" onclick="cambiarPagina(${i})">${i}</button></li>`;
         }
         paginacion.innerHTML = paginasHTML;
     }
@@ -1313,27 +1253,21 @@
         renderTablaSis();
     };
 
-    /* 5. GRÁFICAS CHART.JS */
     function renderGraficaPorAnio(data = datosActuales) {
         const ctx = document.getElementById('graficaSisPorAnio');
         if (!ctx) return;
 
         if (graficaAnio) graficaAnio.destroy();
-        if (!data || data.length === 0) return;
+        if (!Array.isArray(data) || data.length === 0) return;
 
+        const cfg = obtenerConfigGraficaResponsiva(false);
         const porAnio = {};
-        data.forEach(r => {
+        for (const r of data) {
             porAnio[r.anio] = (porAnio[r.anio] || 0) + (Number(r.consultas) || 0);
-        });
+        }
 
         const anios = Object.keys(porAnio).sort();
         const colores = ['#4E79A7', '#59A14F', '#F28E2B', '#E15759', '#76B7B2', '#EDC948', '#B07AA1'];
-
-        // Función auxiliar de formato seguro
-        const formatearValor = (val) => {
-            if (typeof fmt === 'function') return fmt(val);
-            return Number(val).toLocaleString('es-MX');
-        };
 
         graficaAnio = new Chart(ctx, {
             type: 'bar',
@@ -1342,40 +1276,47 @@
                 datasets: [{
                     label: 'Total Acumulado',
                     data: anios.map(a => porAnio[a]),
-                    // 🔑 Asigna un color distinto a cada barra de año
                     backgroundColor: anios.map((_, i) => colores[i % colores.length]),
-                    borderRadius: 4
+                    borderRadius: 4,
+                    maxBarThickness: cfg.esMovil ? 32 : 56
                 }]
             },
             options: {
                 responsive: true,
-                // 🔑 Permite adaptarse dinámicamente al contenedor de la tarjeta
                 maintainAspectRatio: false,
                 animation: false,
+                layout: { padding: { top: cfg.esMovil ? 10 : 14, right: 6, left: 2, bottom: 0 } },
                 scales: {
+                    x: {
+                        ticks: {
+                            font: { size: cfg.tamEjes },
+                            maxRotation: cfg.esMovil ? 35 : 0,
+                            autoSkip: true
+                        }
+                    },
                     y: {
                         beginAtZero: true,
-                        ticks: { callback: v => formatearValor(v) }
+                        ticks: {
+                            font: { size: cfg.tamEjes },
+                            maxTicksLimit: cfg.esMovil ? 4 : 6,
+                            callback: v => fmt(v)
+                        }
                     }
                 },
                 plugins: {
-                    // 🔑 Sin leyenda ni etiquetas superiores
-                    legend: {
-                        display: false
-                    },
-                    // 🔑 Muestra el número centrado en medio de cada barra en color blanco
+                    legend: { display: false },
                     datalabels: {
                         anchor: 'center',
                         align: 'center',
                         color: '#ffffff',
-                        font: { weight: 'bold', size: 11 },
-                        formatter: (val) => val > 0 ? formatearValor(val) : ''
+                        font: { weight: 'bold', size: cfg.tamDataLabels },
+                        formatter: (val) => val > 0 ? fmt(val) : ''
                     },
                     tooltip: {
                         displayColors: false,
                         callbacks: {
                             title: items => `Año ${items[0].label}`,
-                            label: context => `Total: ${formatearValor(context.raw)}`
+                            label: context => `Total: ${fmt(context.raw)}`
                         }
                     }
                 }
@@ -1390,12 +1331,20 @@
 
         if (graficaUnidad) graficaUnidad.destroy();
 
-        if (!data || data.length === 0) {
+        if (!Array.isArray(data) || data.length === 0) {
             if (elTitulo) elTitulo.innerHTML = `Indicadores — Sin variables seleccionadas`;
             return;
         }
 
-        const labels = data.map(r => r.nombre_unidad || r.clues);
+        const cfg = obtenerConfigGraficaResponsiva(false);
+        const filasLimitadas = data.slice(0, cfg.esMovil ? 6 : 12);
+        const limiteTexto = cfg.esMovil ? 14 : (cfg.esLaptop ? 22 : 34);
+
+        const labels = filasLimitadas.map(r => {
+            const texto = String(r.nombre_unidad || r.clues || 'Unidad');
+            return texto.length > limiteTexto ? `${texto.slice(0, limiteTexto)}…` : texto;
+        });
+
         const configVars = {
             consultas: { label: 'Consultas', color: '#4E79A7' },
             embarazadas: { label: 'Embarazadas', color: '#F28E2B' },
@@ -1411,7 +1360,7 @@
 
         const datasets = Object.keys(configVars).map(v => ({
             label: configVars[v].label,
-            data: data.map(r => Number(r[v]) || 0),
+            data: filasLimitadas.map(r => Number(r[v]) || 0),
             backgroundColor: configVars[v].color
         }));
 
@@ -1421,14 +1370,38 @@
             options: {
                 indexAxis: 'y',
                 responsive: true,
+                maintainAspectRatio: false,
                 animation: false,
-                scales: { x: { stacked: true, ticks: { callback: v => fmt(v) } }, y: { stacked: true } },
+                scales: {
+                    x: {
+                        stacked: true,
+                        ticks: {
+                            font: { size: cfg.tamEjes },
+                            maxTicksLimit: cfg.esMovil ? 4 : 6,
+                            callback: v => fmt(v)
+                        }
+                    },
+                    y: {
+                        stacked: true,
+                        ticks: { font: { size: cfg.tamEjes } }
+                    }
+                },
                 plugins: {
+                    legend: {
+                        display: !cfg.esMovil,
+                        position: cfg.positionLeyenda,
+                        labels: {
+                            font: { size: cfg.tamLeyenda },
+                            boxWidth: cfg.boxWidthLeyenda,
+                            padding: cfg.paddingLeyenda
+                        }
+                    },
                     datalabels: {
+                        display: !cfg.esMovil,
                         anchor: 'center',
                         align: 'center',
                         color: '#ffffff',
-                        font: { weight: 'bold', size: 10 },
+                        font: { weight: 'bold', size: Math.max(8, cfg.tamDataLabels - 1) },
                         formatter: (val) => val > 0 ? fmt(val) : ''
                     }
                 }
@@ -1440,7 +1413,6 @@
             elTitulo.innerHTML = `Indicadores <strong>${anioActivo || 'General'}</strong> — Total Seleccionado: <strong>${fmt(totalGeneral)}</strong>`;
         }
     }
-
 
     function toggleModoDesglose() {
         const modulo = document.getElementById("filtroSisDetalle")?.value;
@@ -1455,10 +1427,7 @@
         }
     }
 
-
-
     function renderGraficaTemporal(data = datosGraficaTemporal) {
-        // Priorizar data (datosGraficaTemporal filtrada) sobre cualquier global sin filtrar
         let datosFuente = Array.isArray(data) && data.length > 0
             ? data
             : (Array.isArray(datosGraficaTemporal) ? datosGraficaTemporal : (window.datosFiltradosSis || []));
@@ -1476,9 +1445,8 @@
         }
 
         if (typeof hayVariablesSeleccionadas === "function" && !hayVariablesSeleccionadas()) return;
-        if (!datosFuente || datosFuente.length === 0) return;
+        if (!Array.isArray(datosFuente) || datosFuente.length === 0) return;
 
-        // Filtro defensivo por códigos marcados en el árbol (cuando el registro trae código)
         const codigosMarcados = new Set(
             Array.from(document.querySelectorAll('.chk-subvar:checked'))
                 .map(chk => String(chk.value || "").trim().toUpperCase())
@@ -1490,11 +1458,10 @@
                 const cod = String(r.codigo || r.cve_variable || r.variable || r.id_variable || "").trim().toUpperCase();
                 return cod === "" || codigosMarcados.has(cod);
             });
-            if (filtradosPorCodigo.length > 0) {
-                datosFuente = filtradosPorCodigo;
-            }
+            if (filtradosPorCodigo.length > 0) datosFuente = filtradosPorCodigo;
         }
 
+        const cfg = obtenerConfigGraficaResponsiva(true);
         const paletaColores = [
             '#2b5c8f', '#d9534f', '#20c997', '#f0ad4e', '#6f42c1',
             '#e83e8c', '#17a2b8', '#fd7e14', '#6c757d', '#343a40'
@@ -1513,55 +1480,51 @@
             }
             if (modulo === "todas") {
                 let sumaCampos = 0;
-                for (const c of camposApartados) {
-                    sumaCampos += Number(r[c]) || 0;
-                }
+                for (const c of camposApartados) sumaCampos += Number(r[c]) || 0;
                 return sumaCampos > 0 ? sumaCampos : Number(r.total || r.valor || r.suma || 0);
             }
             return Number(r[modulo]) || Number(r.comodin) || Number(r.total) || Number(r.valor) || 0;
         };
 
-        // Desagrega por variable seleccionada (código + nombre/apartado)
         const obtenerNombreSerieVariable = (r) => {
             const cod = String(r.codigo || r.cve_variable || r.variable || "").trim();
             const descVar = String(r.descripcion_variable || r.subvariable || r.concepto || "").trim();
             const numAp = r.id_apartado || r.apartado || r.num_apartado;
             const descAp = String(r.descripcion_apartado || (numAp ? `Apartado ${numAp}` : "Sin Clasificar")).trim();
 
+            let etiqueta = descAp;
             if (cod && descVar && descVar.toUpperCase() !== cod.toUpperCase()) {
-                return `${cod} - ${descVar}`;
+                etiqueta = `${cod} - ${descVar}`;
+            } else if (cod) {
+                etiqueta = `${cod} (${descAp})`;
+            } else if (numAp && !descAp.includes(`Apt. ${numAp}`)) {
+                etiqueta = `${descAp} (Apt. ${numAp})`;
             }
-            if (cod) {
-                return `${cod} (${descAp})`;
-            }
-            return numAp && !descAp.includes(`Apt. ${numAp}`) ? `${descAp} (Apt. ${numAp})` : descAp;
+
+            const maxLen = cfg.esMovil ? 24 : 54;
+            return etiqueta.length > maxLen ? `${etiqueta.slice(0, maxLen)}…` : etiqueta;
         };
 
-        let labels = [];
-        let datasets = [];
         const mesesNombres = {
             1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun",
             7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic"
         };
 
+        let labels = [];
+        let datasets = [];
+
         if (modoDesglose === "por_apartado") {
             if (tipoVista === 'anio') {
                 const variablesAnual = {};
-
                 for (const r of datosFuente) {
                     const val = obtenerValorRegistro(r);
                     if (val <= 0) continue;
-
-                    const nombreSerie = obtenerNombreSerieVariable(r);
                     const anio = r.anio || r.año || '';
-                    const clave = anio ? `${nombreSerie} (${anio})` : nombreSerie;
-
+                    const clave = anio ? `${obtenerNombreSerieVariable(r)} (${anio})` : obtenerNombreSerieVariable(r);
                     variablesAnual[clave] = (variablesAnual[clave] || 0) + val;
                 }
-
                 labels = Object.keys(variablesAnual);
                 const valores = labels.map(k => Math.round(variablesAnual[k]));
-
                 if (valores.length > 0) {
                     datasets = [{
                         label: 'Total por Variable',
@@ -1572,21 +1535,14 @@
             } else {
                 labels = Object.values(mesesNombres);
                 const seriesMap = {};
-
                 for (const r of datosFuente) {
                     const mesNum = Number(r.mes);
                     if (!mesNum || mesNum < 1 || mesNum > 12) continue;
-
                     const val = obtenerValorRegistro(r);
                     if (val <= 0) continue;
-
-                    const nombreSerie = obtenerNombreSerieVariable(r);
                     const anio = r.anio || r.año || '';
-                    const serieKey = anio ? `${nombreSerie} (${anio})` : nombreSerie;
-
-                    if (!seriesMap[serieKey]) {
-                        seriesMap[serieKey] = Array(12).fill(0);
-                    }
+                    const serieKey = anio ? `${obtenerNombreSerieVariable(r)} (${anio})` : obtenerNombreSerieVariable(r);
+                    if (!seriesMap[serieKey]) seriesMap[serieKey] = Array(12).fill(0);
                     seriesMap[serieKey][mesNum - 1] += val;
                 }
 
@@ -1600,56 +1556,47 @@
                         borderColor: color,
                         backgroundColor: color,
                         tension: 0.3,
-                        pointRadius: 4,
+                        pointRadius: cfg.pointRadius,
                         fill: false
                     };
                 });
             }
-        } else {
-            // Modo acumulado: suma todas las variables seleccionadas por año/mes
-            if (tipoVista === 'anio') {
-                const acumuladoAnual = {};
-                for (const r of datosFuente) {
-                    const anioKey = r.anio || r.año || "Año";
-                    acumuladoAnual[anioKey] = (acumuladoAnual[anioKey] || 0) + obtenerValorRegistro(r);
-                }
-
-                labels = Object.keys(acumuladoAnual).sort();
-                const valores = labels.map(a => Math.round(acumuladoAnual[a]));
-
-                if (valores.reduce((a, b) => a + b, 0) > 0) {
-                    datasets = [{
-                        label: `Total ${modulo === 'todas' ? 'Seleccionado' : modulo.toUpperCase()}`,
-                        data: valores,
-                        backgroundColor: paletaColores.slice(0, labels.length)
-                    }];
-                }
-            } else {
-                labels = Object.values(mesesNombres);
-                const resumen = {};
-
-                for (const r of datosFuente) {
-                    if (!r.mes) continue;
-                    const key = `Año ${r.anio || r.año || ''}`.trim();
-                    if (!resumen[key]) resumen[key] = {};
-                    resumen[key][Number(r.mes)] = (resumen[key][Number(r.mes)] || 0) + obtenerValorRegistro(r);
-                }
-
-                datasets = Object.keys(resumen).map((key, index) => ({
-                    label: key,
-                    data: Array.from({ length: 12 }, (_, i) => Math.round(resumen[key][i + 1] || 0)),
-                    borderColor: paletaColores[index % paletaColores.length],
-                    backgroundColor: paletaColores[index % paletaColores.length],
-                    tension: 0.3,
-                    pointRadius: 4,
-                    fill: false
-                }));
+        } else if (tipoVista === 'anio') {
+            const acumuladoAnual = {};
+            for (const r of datosFuente) {
+                const anioKey = r.anio || r.año || "Año";
+                acumuladoAnual[anioKey] = (acumuladoAnual[anioKey] || 0) + obtenerValorRegistro(r);
             }
+            labels = Object.keys(acumuladoAnual).sort();
+            const valores = labels.map(a => Math.round(acumuladoAnual[a]));
+            if (valores.reduce((a, b) => a + b, 0) > 0) {
+                datasets = [{
+                    label: `Total ${modulo === 'todas' ? 'Seleccionado' : modulo.toUpperCase()}`,
+                    data: valores,
+                    backgroundColor: paletaColores.slice(0, labels.length)
+                }];
+            }
+        } else {
+            labels = Object.values(mesesNombres);
+            const resumen = {};
+            for (const r of datosFuente) {
+                if (!r.mes) continue;
+                const key = `Año ${r.anio || r.año || ''}`.trim();
+                if (!resumen[key]) resumen[key] = {};
+                resumen[key][Number(r.mes)] = (resumen[key][Number(r.mes)] || 0) + obtenerValorRegistro(r);
+            }
+            datasets = Object.keys(resumen).map((key, index) => ({
+                label: key,
+                data: Array.from({ length: 12 }, (_, i) => Math.round(resumen[key][i + 1] || 0)),
+                borderColor: paletaColores[index % paletaColores.length],
+                backgroundColor: paletaColores[index % paletaColores.length],
+                tension: 0.3,
+                pointRadius: cfg.pointRadius,
+                fill: false
+            }));
         }
 
-        if (datasets.length === 0 || !datasets.some(ds => ds.data.some(v => v > 0))) {
-            return;
-        }
+        if (datasets.length === 0 || !datasets.some(ds => ds.data.some(v => v > 0))) return;
 
         graficaSisMensual = new Chart(ctx, {
             type: tipoVista === 'anio' ? 'bar' : 'line',
@@ -1658,47 +1605,67 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 animation: false,
+                layout: { padding: { top: cfg.esMovil ? 12 : 16, right: 8, left: 2, bottom: 0 } },
                 scales: {
-                    x: { stacked: false },
+                    x: {
+                        stacked: false,
+                        ticks: {
+                            font: { size: cfg.tamEjes },
+                            maxRotation: cfg.esMovil ? 45 : 0,
+                            autoSkip: true
+                        }
+                    },
                     y: {
                         stacked: false,
                         beginAtZero: true,
-                        ticks: { callback: v => typeof fmt === "function" ? fmt(v) : v }
+                        ticks: {
+                            font: { size: cfg.tamEjes },
+                            maxTicksLimit: cfg.esMovil ? 5 : 7,
+                            callback: v => fmt(v)
+                        }
                     }
                 },
                 plugins: {
-                    legend: { display: true, position: 'top' },
+                    legend: {
+                        display: true,
+                        position: cfg.positionLeyenda,
+                        labels: {
+                            font: { size: cfg.tamLeyenda },
+                            boxWidth: cfg.boxWidthLeyenda,
+                            padding: cfg.paddingLeyenda,
+                            usePointStyle: cfg.esMovil
+                        }
+                    },
                     datalabels: {
-                        display: Boolean(typeof mostrarValoresMensual !== 'undefined' && mostrarValoresMensual),
+                        display: Boolean(mostrarValoresMensual),
                         anchor: 'end',
                         align: (context) => (context.datasetIndex % 2 === 0 ? 'top' : 'bottom'),
                         color: '#333333',
-                        formatter: (val) => (val > 0 && typeof fmt === "function") ? fmt(val) : (val > 0 ? val : ''),
-                        font: { size: 9, weight: 'bold' }
+                        formatter: (val) => val > 0 ? fmt(val) : '',
+                        font: { size: cfg.tamDataLabels, weight: 'bold' }
                     }
                 }
             }
         });
     }
 
-
-    /* 6. INICIALIZACIÓN DE EVENTOS */
+    /* =====================================================
+       6. INICIALIZACIÓN DE EVENTOS Y REDIBUJADO
+    ===================================================== */
     document.addEventListener("DOMContentLoaded", () => {
         renderSubvariables();
         actualizarVistas();
 
-        // 🟢 1. OYENTES PARA CONTROLES DE MENÚ Y AGRUPACIÓN (Jurisdicción / Municipio / CLUES)
         document.getElementById("selectNivelAgrupacion")?.addEventListener("change", () => {
-            actualizarVistas(); // Recalcula la agruparDatos() y redibuja #tablaSIS sin pedir datos al backend
+            actualizarVistas();
         });
 
-        // 🟢 2. SUBVARIABLES Y CHECKBOXES
         document.getElementById("contenedorSubvariables")?.addEventListener("change", (e) => {
             if (e.target.classList.contains('chk-padre')) {
                 const parentDetails = e.target.closest('details');
                 if (parentDetails) {
                     e.target.indeterminate = false;
-                    parentDetails.querySelectorAll('.chk-subvar').forEach(h => h.checked = e.target.checked);
+                    for (const h of parentDetails.querySelectorAll('.chk-subvar')) h.checked = e.target.checked;
                 }
             }
 
@@ -1707,11 +1674,9 @@
                 if (parentDetails) {
                     const chkPadre = parentDetails.querySelector('.chk-padre');
                     const hermanos = Array.from(parentDetails.querySelectorAll('.chk-subvar'));
-
                     if (chkPadre) {
                         const cuantasMarcadas = hermanos.filter(h => h.checked).length;
                         const totalHijos = hermanos.length;
-
                         if (cuantasMarcadas === totalHijos) {
                             chkPadre.checked = true;
                             chkPadre.indeterminate = false;
@@ -1727,13 +1692,9 @@
             }
 
             guardarEstadoVariablesActuales();
-            if (typeof window.ejecutarFiltradoSis === "function") {
-                window.ejecutarFiltradoSis();
-            }
+            if (typeof window.ejecutarFiltradoSis === "function") window.ejecutarFiltradoSis();
         });
 
-
-        // 🟢 3. SELECTOR DE MÓDULO (Afecta subvariables y gráfica/tabla pequeña)
         document.getElementById("filtroSisDetalle")?.addEventListener("change", (e) => {
             const moduloSeleccionado = e.target.value;
             mostrarCargandoGrafica();
@@ -1747,50 +1708,37 @@
 
             renderSubvariables();
 
-            // 🟢 Copia profunda limpia para evitar que renderSubvariables contamine los datos
-            const copiaDatos = JSON.parse(JSON.stringify(datosFiltradosSis || []));
-
+            const copiaDatos = clonarSeguro(datosFiltradosSis || []);
             actualizarTablaEvolucion(copiaDatos);
             renderGraficaTemporal(copiaDatos);
-
             ocultarCargandoGrafica();
         });
 
-        // 🟢 4. CONTROLES EXCLUSIVOS DE LA GRÁFICA TEMPORAL Y TABLA PEQUEÑA DE EVOLUCIÓN (CORREGIDOS)
         document.getElementById("selectTipoVistaTemporal")?.addEventListener("change", () => {
-            // Re-evaluar el filtrado antes de renderizar para garantizar que el árbol de subvariables siga intacto
             if (typeof window.ejecutarFiltradoSis === "function") {
                 window.ejecutarFiltradoSis();
             } else {
-                const copiaDatos = JSON.parse(JSON.stringify(datosFiltradosSis || []));
+                const copiaDatos = clonarSeguro(datosFiltradosSis || []);
                 renderGraficaTemporal(copiaDatos);
                 actualizarTablaEvolucion(copiaDatos);
             }
         });
 
-
-        // 🟢 5. BOTONES TODAS / NINGUNA PARA SUBVARIABLES
         function setEstadoTodasSubvariables(marcado) {
             const contenedor = document.getElementById("contenedorSubvariables");
             if (!contenedor) return;
 
-            contenedor.querySelectorAll(".chk-subvar").forEach((chk) => {
-                chk.checked = marcado;
-            });
-
-            contenedor.querySelectorAll("details.tree-item").forEach((details) => {
+            for (const chk of contenedor.querySelectorAll(".chk-subvar")) chk.checked = marcado;
+            for (const details of contenedor.querySelectorAll("details.tree-item")) {
                 const chkPadre = details.querySelector(".chk-padre");
                 if (chkPadre) {
                     chkPadre.checked = marcado;
                     chkPadre.indeterminate = false;
                 }
-            });
+            }
 
             guardarEstadoVariablesActuales();
-
-            if (typeof window.ejecutarFiltradoSis === "function") {
-                window.ejecutarFiltradoSis();
-            }
+            if (typeof window.ejecutarFiltradoSis === "function") window.ejecutarFiltradoSis();
         }
 
         document.getElementById("btnSeleccionarTodasSub")?.addEventListener("click", (e) => {
@@ -1804,11 +1752,10 @@
         });
 
         document.getElementById("selectModoDesglose")?.addEventListener("change", () => {
-            // Re-evaluar el filtrado antes de renderizar para garantizar que el árbol de subvariables siga intacto
             if (typeof window.ejecutarFiltradoSis === "function") {
                 window.ejecutarFiltradoSis();
             } else {
-                const copiaDatos = JSON.parse(JSON.stringify(datosFiltradosSis || []));
+                const copiaDatos = clonarSeguro(datosFiltradosSis || []);
                 renderGraficaTemporal(copiaDatos);
                 actualizarTablaEvolucion(copiaDatos);
             }
@@ -1816,15 +1763,30 @@
 
         document.getElementById("btnToggleValoresMensual")?.addEventListener("click", (e) => {
             mostrarValoresMensual = !mostrarValoresMensual;
-            e.target.textContent = mostrarValoresMensual ? "Ocultar valores" : "Mostrar valores";
+            e.currentTarget.textContent = mostrarValoresMensual ? "Ocultar valores" : "Mostrar valores";
 
             if (graficaSisMensual) {
                 graficaSisMensual.options.plugins.datalabels.display = mostrarValoresMensual;
                 graficaSisMensual.update();
             } else {
-                const copiaDatos = JSON.parse(JSON.stringify(datosFiltradosSis || []));
-                renderGraficaTemporal(copiaDatos);
+                renderGraficaTemporal(clonarSeguro(datosFiltradosSis || []));
             }
+        });
+
+        let ultimoAncho = window.innerWidth;
+        window.addEventListener("resize", () => {
+            const anchoActual = window.innerWidth;
+            if (Math.abs(anchoActual - ultimoAncho) < 20) return;
+
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                ultimoAncho = anchoActual;
+                renderGraficaPorAnio(datosActuales);
+                renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio) === Number(anioActivo)));
+                if (graficaSisMensual || (Array.isArray(datosGraficaTemporal) && datosGraficaTemporal.length > 0)) {
+                    renderGraficaTemporal();
+                }
+            }, 220);
         });
     });
 </script>
