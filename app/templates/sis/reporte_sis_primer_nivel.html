@@ -730,14 +730,28 @@
                     municipios: munSel,
                     variables: variablesAPasar,
                     nivel_agrupacion: nivelAgrupacion,
-                    modo_desglose: esModoAcumuladoExcel ? "acumulado" : modoDesglose
+                    modo_desglose: esModoAcumuladoExcel ? "acumulado" : "desagregado"
                 };
 
-                const resp = await fetch('/sis_primer_nivel/api/filtrar', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 45000);
+
+                let resp;
+                try {
+                    resp = await fetch('/sis_primer_nivel/api/filtrar', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+                } finally {
+                    clearTimeout(timeoutId);
+                }
+
+                if (!resp.ok) {
+                    const textoError = await resp.text().catch(() => '');
+                    throw new Error(`HTTP ${resp.status} en /api/filtrar: ${textoError.slice(0, 180)}`);
+                }
 
                 const resJson = await resp.json();
 
