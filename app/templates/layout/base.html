@@ -12,17 +12,17 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/urgencias.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/egresos.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/reportes.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/sis_primer_nivel.css') }}">
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
         integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 
+    {% block extra_css %}{% endblock %}
+
     <link rel="shortcut icon" href="{{ url_for('static', filename='salud_favicon.ico') }}">
 
-    <!-- 🟢 ESTILOS RESPONSIVOS PARA EL MENÚ LATERAL -->
-<!-- 🟢 ESTILOS RESPONSIVOS PARA EL MENÚ LATERAL -->
+    <!-- ESTILOS RESPONSIVOS PARA EL MENÚ LATERAL -->
     <style>
         /* CABECERA PARA MÓVILES */
         .mobile-header-toggle {
@@ -38,7 +38,7 @@
             box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
 
-        /* 🔑 REGLA ANTI-LEAK: Cuando el body tiene la clase 'modo-login' */
+        /* REGLA ANTI-LEAK: Cuando el body tiene la clase 'modo-login' */
         body.modo-login #sidebar,
         body.modo-login .mobile-header-toggle,
         body.modo-login .sidebar-overlay-backdrop {
@@ -54,7 +54,7 @@
             width: 100% !important;
         }
 
-        /* COMPORTAMIENTO DEL SIDEBAR EN PANTALLAS PEQUEÑAS (<768px) */
+        /* COMPORTAMIENTO DEL SIDEBAR EN PANTALLAS PEQUEÑAS (menos de 768px) */
         @media (max-width: 768px) {
             .mobile-header-toggle {
                 display: flex !important;
@@ -117,12 +117,11 @@
     </style>
 </head>
 
-<!-- 🔑 Asignación limpia de clase Jinja2 al <body> -->
+<!-- Asignación limpia de clase Jinja2 al body -->
 <body class="{% if mostrar_login or (current_user is defined and not current_user.is_authenticated) %}modo-login{% endif %}">
 
-    {# 🟢 Condición Jinja2 en HTML estándar (Válido para el parser) #}
-    {% if not mostrar_login and (current_user is not defined or current_user.is_authenticated) %}
-        
+    {% if not mostrar_login and (current_user is defined or current_user.is_authenticated) %}
+
         <!-- CABECERA SUPERIOR SOLO EN MÓVILES -->
         <div class="mobile-header-toggle">
             <button type="button" id="btnToggleSidebar"
@@ -139,7 +138,6 @@
         {% include 'layout/menu.html' %}
 
     {% endif %}
-
 
     <div id="page-wrapper">
 
@@ -210,6 +208,8 @@
             });
         });
     </script>
+
+    {% block extra_js %}{% endblock %}
 
 </body>
 
