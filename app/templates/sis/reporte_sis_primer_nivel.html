@@ -1687,4 +1687,54 @@
     });
 </script>
 
+<script>
+    (function () {
+        // 1. Unifica el filtrado global: actualiza TODO (tabla principal, gráficas de arriba, mensual y tabla 3)
+        window.ejecutarFiltradoSis = async function () {
+            if (typeof cargarDatosTablaPrincipal === "function") {
+                await cargarDatosTablaPrincipal();
+            }
+            if (typeof realizarConsultaBackend === "function") {
+                await realizarConsultaBackend();
+            }
+        };
+
+        // 2. Exponer alias por si el sidebar / menu.html llama a cualquiera de estos nombres
+        window.cargarDatosSis = window.ejecutarFiltradoSis;
+        window.cargarTablaSis = window.ejecutarFiltradoSis;
+        window.ejecutarGraficasSis = window.ejecutarFiltradoSis;
+
+        // 3. Escuchar eventos del sidebar que antes no actualizaban la tabla ni las gráficas superiores
+        const eventosFiltro = [
+            "aplicarFiltroUnidades",
+            "aplicarFiltrosGlobales",
+            "filtrosAplicados",
+            "cambioFiltrosSidebar"
+        ];
+
+        eventosFiltro.forEach((evt) => {
+            document.addEventListener(evt, () => {
+                window.ejecutarFiltradoSis();
+            });
+        });
+
+        // 4. Botón "Aplicar filtros" local (por si existe en la vista)
+        document.getElementById("btnFiltrarSis")?.addEventListener("click", (e) => {
+            e.preventDefault();
+            window.ejecutarFiltradoSis();
+        });
+
+        // 5. Reset global: limpia y vuelve a cargar todo incluyendo tabla y gráficas superiores
+        const ejecutarResetCompleto = () => {
+            if (typeof window.resetearAniosYMesesBaseSis === "function") {
+                window.resetearAniosYMesesBaseSis();
+            }
+            window.ejecutarFiltradoSis();
+        };
+
+        document.addEventListener("solicitarResetFiltros", ejecutarResetCompleto);
+        document.addEventListener("limpiarFiltrosGlobales", ejecutarResetCompleto);
+    })();
+</script>
+
 {% endblock %}
