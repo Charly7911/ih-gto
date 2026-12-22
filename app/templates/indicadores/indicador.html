@@ -169,28 +169,56 @@
     // 🔑 CONTROL DE DEBOUNCE PARA EVITAR EL PARPADEO TRIPLE
     let temporizadorFiltrado = null;
 
+    // Control de carga inicial para respetar filtros del sidebar sin duplicar peticiones
+    let ultimoQueryInicialIndicadores = null;
+    let cargaInicialIndicadoresEjecutada = false;
+
+    function obtenerSeleccionados(selector) {
+        return Array.from(document.querySelectorAll(selector + ":checked")).map(el => el.value);
+    }
+
+    function construirParamsIndicadores() {
+        const anios = obtenerSeleccionados(".ind-filtro-anio");
+        const meses = obtenerSeleccionados(".ind-filtro-mes");
+        const unidades = window.getUnidadesSeleccionadas ? window.getUnidadesSeleccionadas() : [];
+
+        const params = new URLSearchParams();
+        if (anios.length) params.append("anios", anios.join(","));
+        if (meses.length) params.append("meses", meses.join(","));
+        if (unidades.length) params.append("unidades", unidades.join(","));
+        return params;
+    }
+
+    function cargarInicialIndicadoresSiAplica(forzarSiCambio = false) {
+        const params = construirParamsIndicadores();
+        const queryStr = params.toString();
+
+        if (!cargaInicialIndicadoresEjecutada) {
+            cargaInicialIndicadoresEjecutada = true;
+            ultimoQueryInicialIndicadores = queryStr;
+            cargarReporteIndicadores(params);
+            return;
+        }
+
+        if (forzarSiCambio && queryStr !== ultimoQueryInicialIndicadores) {
+            ultimoQueryInicialIndicadores = queryStr;
+            cargarReporteIndicadores(params);
+        }
+    }
+
     // ==========================================
     // EXPOSICIÓN GLOBAL DE FUNCIONES
     // ==========================================
     window.ejecutarFiltradoIndicadores = function () {
-        // Cancela ejecuciones duplicadas dentro de una ventana de 150ms
         if (temporizadorFiltrado) clearTimeout(temporizadorFiltrado);
 
         temporizadorFiltrado = setTimeout(() => {
-            const anios = obtenerSeleccionados(".ind-filtro-anio");
-            const meses = obtenerSeleccionados(".ind-filtro-mes");
-            const unidades = window.getUnidadesSeleccionadas ? window.getUnidadesSeleccionadas() : [];
-
-            let params = new URLSearchParams();
-            if (anios.length) params.append("anios", anios.join(","));
-            if (meses.length) params.append("meses", meses.join(","));
-            if (unidades.length) params.append("unidades", unidades.join(","));
-
+            const params = construirParamsIndicadores();
+            ultimoQueryInicialIndicadores = params.toString();
             cargarReporteIndicadores(params);
-        }, 150); // Consolida llamadas simultáneas
+        }, 150);
     };
 
-    // Alias globales
     window.cargarDatosIndicadores = window.ejecutarFiltradoIndicadores;
     window.cargarTablaIndicadores = window.ejecutarFiltradoIndicadores;
     window.ejecutarGraficasIndicadores = window.ejecutarFiltradoIndicadores;
@@ -199,8 +227,13 @@
     // 2. INICIALIZACIÓN Y EVENTOS
     // ==========================================
     document.addEventListener("DOMContentLoaded", () => {
-        // Carga inicial sin filtros
-        cargarReporteIndicadores(new URLSearchParams());
+        // Carga inicial respetando los filtros ya marcados en el sidebar
+        cargarInicialIndicadoresSiAplica(false);
+
+        // Si el sidebar dispara filtrosInicialesListos después, solo recarga si cambiaron los params
+        document.addEventListener("filtrosInicialesListos", () => {
+            cargarInicialIndicadoresSiAplica(true);
+        });
 
         // Evento Botón Filtrar local
         document.getElementById("btnFiltrarIndicadores")?.addEventListener("click", (e) => {
@@ -242,7 +275,6 @@
         // ==========================================
         // ESCUCHADORES DE EVENTOS GLOBALES (UNIFICADOS)
         // ==========================================
-        // Escuchamos solo el evento definitivo para evitar peticiones triples
         document.addEventListener("aplicarFiltroUnidades", () => {
             window.ejecutarFiltradoIndicadores();
         });
@@ -728,10 +760,6 @@
         if (document.getElementById("kpiIntervalo")) document.getElementById("kpiIntervalo").textContent = `${intervalo} días`;
     }
 
-    function obtenerSeleccionados(selector) {
-        return Array.from(document.querySelectorAll(selector + ":checked")).map(el => el.value);
-    }
-
     function limpiarGraficas() {
         if (chartIndicadorPrincipal) chartIndicadorPrincipal.destroy();
         if (chartComparativoAnual) chartComparativoAnual.destroy();
@@ -744,6 +772,10 @@
         document.querySelectorAll(".ind-filtro-anio, .ind-filtro-mes").forEach(chk => {
             chk.checked = false;
         });
+
+        if (typeof window.resetearAniosYMesesBaseSis === "function") {
+            window.resetearAniosYMesesBaseSis();
+        }
 
         const selector = document.getElementById("selectorIndicadorGrafica");
         if (selector) {
@@ -764,7 +796,9 @@
             textoToggle.textContent = "Mostrar Valores";
         }
 
-        cargarReporteIndicadores(new URLSearchParams());
+        const params = construirParamsIndicadores();
+        ultimoQueryInicialIndicadores = params.toString();
+        cargarReporteIndicadores(params);
     };
 </script>
 
