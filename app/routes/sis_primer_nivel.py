@@ -452,3 +452,90 @@ def exportar_desagregado_csv():
         "Content-Type": "text/csv; charset=utf-8"
     }
     return Response(stream_with_context(generar()), headers=headers)
+
+
+
+@sis_pn.route("/api/filtrar_tabla_principal", methods=["POST"])
+@login_required
+@csrf.exempt
+def filtrar_tabla_principal_sis():
+    data = request.get_json(silent=True) or {}
+
+    unidades = [str(u).strip() for u in (data.get("unidades") or []) if str(u).strip()]
+    jurisdicciones = [str(j).strip() for j in (data.get("jurisdicciones") or []) if str(j).strip()]
+    municipios = [str(m).strip() for m in (data.get("municipios") or []) if str(m).strip()]
+    anios = [int(a) for a in (data.get("anios") or []) if str(a).isdigit()]
+    meses = [int(m) for m in (data.get("meses") or []) if str(m).isdigit()]
+
+    where_sql = ["1=1"]
+    params = []
+
+    if anios:
+        clause, p = _construir_clausula_in("anio", anios)
+        where_sql.append(clause.replace(" AND ", "", 1))
+        params.extend(p)
+
+    if meses:
+        clause, p = _construir_clausula_in("mes", meses)
+        where_sql.append(clause.replace(" AND ", "", 1))
+        params.extend(p)
+
+    if jurisdicciones:
+        # Soporta valores con o sin cero inicial (ej. "01" y "1")
+        jur_variantes = sorted(set(jurisdicciones + [j.lstrip("0") or "0" for j in jurisdicciones]))
+        clause, p = _construir_clausula_in("CAST(jurisdiccion AS CHAR)", jur_variantes)
+        where_sql.append(clause.replace(" AND ", "", 1))
+        params.extend(p)
+
+    if municipios:
+        clause, p = _construir_clausula_in("municipio", municipios)
+        where_sql.append(clause.replace(" AND ", "", 1))
+        params.extend(p)
+
+    if unidades:
+        placeholders = ",".join(["%s"] * len(unidades))
+        where_sql.append(f"(clues IN ({placeholders}) OR nombre_unidad IN ({placeholders}))")
+        params.extend(unidades + unidades)
+
+    query = f"""
+        SELECT
+            anio, mes, clues, nombre_unidad, jurisdiccion, municipio,
+            COALESCE(SUM(consultas), 0) AS consultas,
+            COALESCE(SUM(mental), 0) AS mental,
+            COALESCE(SUM(bucal), 0) AS bucal,
+            COALESCE(SUM(embarazadas), 0) AS embarazadas,
+            COALESCE(SUM(planificacion_familiar), 0) AS planificacion_familiar,
+            COALESCE(SUM(detecciones), 0) AS detecciones,
+            COALESCE(SUM(tamiz), 0) AS tamiz,
+            COALESCE(SUM(detecciones_cardiometabolicas), 0) AS detecciones_cardiometabolicas,
+            COALESCE(SUM(orientacion_lac_des_obe), 0) AS orientacion_lac_des_obe,
+            COALESCE(SUM(orientacion_eda_ira), 0) AS orientacion_eda_ira
+        FROM sis_registros_agregados_primer_nivel
+        WHERE {" AND ".join(where_sql)}
+        GROUP BY anio, mes, clues, nombre_unidad, jurisdiccion, municipio
+        ORDER BY anio DESC, mes DESC, clues
+        LIMIT 100000
+    """
+
+    cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    try:
+        cursor.execute(query, params)
+        filas = cursor.fetchall() or []
+        for r in filas:
+            if r.get("anio") is not None:
+                r["anio"] = int(r["anio"])
+            if r.get("mes") is not None:
+                r["mes"] = int(r["mes"])
+
+        return jsonify({
+            "status": "success",
+            "data": filas
+        }), 200
+    except Exception as e:
+        print(f"❌ Error en API /api/filtrar_tabla_principal: {str(e)}", flush=True)
+        return jsonify({
+            "status": "error",
+            "message": f"Error al filtrar tabla principal: {str(e)}"
+        }), 400
+    finally:
+        cursor.close()
