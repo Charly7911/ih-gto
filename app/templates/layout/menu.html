@@ -482,10 +482,14 @@
                 <!-- AÑOS -->
                 <div class="filter-block mb-2">
                     <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Años</label>
-                    <div class="checklist checklist-years d-flex flex-wrap gap-1">
-                        {% for a in anios_disponibles | default([]) %}
+                    <div class="checklist checklist-years d-flex flex-wrap gap-1" id="contenedorFiltroAnios">
+                        {% set anios_lista = anios_disponibles | default([]) %}
+                        {% set anio_max = anios_lista[0] if anios_lista else none %}
+                        {% set anios_objetivo = [anio_max, anio_max - 1] if anio_max is not none else [] %}
+                        {% for a in anios_lista %}
                         <label class="check-item badge bg-dark border border-secondary fw-normal p-1 cursor-pointer">
-                            <input type="checkbox" class="sis-filtro-anio" value="{{ a }}"> {{ a }}
+                            <input type="checkbox" class="sis-filtro-anio filtro-anio" name="anios" value="{{ a }}" {%
+                                if a in anios_objetivo %}checked{% endif %}> {{ a }}
                         </label>
                         {% endfor %}
                     </div>
@@ -1311,7 +1315,7 @@
                             <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
                                 data-ind="hab_otras_areas" data-sub="camas_no_censables" style="font-size:0.7rem;">Otras
                                 Áreas</div>
-                           
+
                         </details>
 
                         <!-- EQUIPO MÉDICO -->
@@ -1490,16 +1494,14 @@
 
 
 <script>
-
     let unidadesSeleccionadas = [];
     let municipiosSeleccionados = [];
     let jurisdiccionesSeleccionadas = [];
     let variablesPersonalizadasEstado = {};
+
     // ======================================================
     // FUNCIONES GLOBALES PARA SELECCIÓN Y ARRASTRE DE UNIDADES
-    // (Deben ir FUERA de DOMContentLoaded)
     // ======================================================
-
     window.toggleTodasUnidades = function (masterCheckbox) {
         const checked = masterCheckbox.checked;
         document.querySelectorAll('.filtro-unidad, .unidad-container input[type="checkbox"]').forEach(cb => cb.checked = checked);
@@ -1514,11 +1516,7 @@
     };
 
     window.dragUnidadIndividual = function (event, id, nombre) {
-        const payload = {
-            type: 'unidad',
-            value: String(id),
-            nombre: nombre
-        };
+        const payload = { type: 'unidad', value: String(id), nombre: nombre };
         const payloadString = JSON.stringify(payload);
         event.dataTransfer.setData('application/json', payloadString);
         event.dataTransfer.setData('text', payloadString);
@@ -1535,47 +1533,27 @@
         }
 
         if (unidades.length === 0) {
-            let elementos = [];
             const acordeonPrincipal = event.target.closest('.acordeon-indicadores, .filter-block-acordeon, #sidebar, body') || document;
-
-            if (tipoGrupo === 'TODAS') {
-                elementos = acordeonPrincipal.querySelectorAll('.check-item, .searchable-item, .unidad-item-grafica, .unidad-container label, .unidad-container div[data-clues]');
-            } else {
-                const subAcordeon = event.target.closest('details, .sub-acordeon') || acordeonPrincipal.querySelector(`[data-tipo="${tipoGrupo}"]`);
-
-                if (subAcordeon) {
-                    elementos = subAcordeon.querySelectorAll('.check-item, .searchable-item, .unidad-item-grafica, label, div[data-clues]');
-                } else {
-                    elementos = acordeonPrincipal.querySelectorAll(`.check-item[data-tipo="${tipoGrupo}"], [data-tipo="${tipoGrupo}"] label`);
-                }
-            }
+            const elementos = tipoGrupo === 'TODAS'
+                ? acordeonPrincipal.querySelectorAll('.check-item, .searchable-item, .unidad-item-grafica, .unidad-container label, .unidad-container div[data-clues]')
+                : (event.target.closest('details, .sub-acordeon') || acordeonPrincipal.querySelector(`[data-tipo="${tipoGrupo}"]`))?.querySelectorAll('.check-item, .searchable-item, .unidad-item-grafica, label, div[data-clues]')
+                    || acordeonPrincipal.querySelectorAll(`.check-item[data-tipo="${tipoGrupo}"], [data-tipo="${tipoGrupo}"] label`);
 
             elementos.forEach(el => {
                 const inputEl = el.querySelector('input');
-                let val = inputEl ? inputEl.value : (el.getAttribute('data-clues') || el.getAttribute('data-value') || el.dataset.clues);
-
+                const val = inputEl ? inputEl.value : (el.getAttribute('data-clues') || el.getAttribute('data-value') || el.dataset.clues);
                 const spanEl = el.querySelector('span');
-                let nombreText = spanEl ? spanEl.innerText.trim() : el.innerText.trim();
-                nombreText = nombreText.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+                let nombreText = (spanEl ? spanEl.innerText : el.innerText || '').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
 
                 if (val && val !== "on" && !el.innerText.includes("Marca ") && !el.innerText.includes("Seleccionar")) {
                     if (!unidades.some(u => u.value === String(val))) {
-                        unidades.push({
-                            value: String(val),
-                            nombre: nombreText || String(val)
-                        });
+                        unidades.push({ value: String(val), nombre: nombreText || String(val) });
                     }
                 }
             });
         }
 
-        const payload = {
-            type: 'grupo_unidades',
-            grupo: tipoGrupo,
-            items: unidades
-        };
-
-        const payloadString = JSON.stringify(payload);
+        const payloadString = JSON.stringify({ type: 'grupo_unidades', grupo: tipoGrupo, items: unidades });
         event.dataTransfer.setData('application/json', payloadString);
         event.dataTransfer.setData('text', payloadString);
     };
@@ -1583,94 +1561,151 @@
     const tipo = "{{ tipo }}";
     const sufijo = tipo ? (tipo.charAt(0).toUpperCase() + tipo.slice(1)) : "";
 
+    (function () {
+        const EXCLUIR_ANIOS = '#bloqueAnios, .bloque-anios, .anios-container';
+        const SELECTOR_ELEMENTOS = '.unidad-item-grafica, .unidad-item, .searchable-item, .indicador-item, div[data-clues]';
+
+        function filtrarContenedorGeneral(contenedor, query, opciones = {}) {
+            if (!contenedor) return;
+
+            const q = String(query ?? '').toLowerCase().trim();
+            const selectorElementos = opciones.selectorElementos || SELECTOR_ELEMENTOS;
+            const excluirSelector = opciones.excluirSelector || EXCLUIR_ANIOS;
+            const colapsarAlLimpiar = opciones.colapsarAlLimpiar ?? true;
+
+            const elementos = contenedor.querySelectorAll(selectorElementos);
+            const acordeones = Array.from(contenedor.querySelectorAll('details.sub-acordeon, details'))
+                .filter(acc => !acc.closest(excluirSelector));
+
+            if (q === '') {
+                elementos.forEach(el => { if (!el.closest(excluirSelector)) el.style.display = ''; });
+                acordeones.forEach(acc => {
+                    acc.style.display = '';
+                    if (colapsarAlLimpiar) acc.open = false;
+                });
+                return;
+            }
+
+            acordeones.forEach(acc => { acc.style.display = 'none'; acc.open = false; });
+            elementos.forEach(item => { if (!item.closest(excluirSelector)) item.style.display = 'none'; });
+
+            elementos.forEach(item => {
+                if (item.closest(excluirSelector)) return;
+                const texto = item.textContent.toLowerCase().replace(/\s+/g, ' ').trim();
+                if (!texto.includes(q)) return;
+
+                item.style.display = '';
+                let padre = item.closest('details');
+                while (padre && contenedor.contains(padre)) {
+                    if (!padre.closest(excluirSelector)) {
+                        padre.style.display = '';
+                        padre.open = true;
+                    }
+                    padre = padre.parentElement ? padre.parentElement.closest('details') : null;
+                }
+            });
+        }
+
+        window.filtrarContenedorGeneral = filtrarContenedorGeneral;
+    })();
+
     document.addEventListener("DOMContentLoaded", function () {
-
         const searchInput = document.getElementById("searchGlobalSidebar");
-
         if (searchInput) {
             searchInput.addEventListener("input", function (e) {
                 const query = e.target.value;
-
-                document.dispatchEvent(new CustomEvent("busquedaGlobalUnidades", {
-                    detail: { query: query }
-                }));
-
+                document.dispatchEvent(new CustomEvent("busquedaGlobalUnidades", { detail: { query } }));
                 const contenedorGrafica = document.getElementById("sidebar") || document;
                 filtrarContenedorGeneral(contenedorGrafica, query.toLowerCase().trim());
             });
         }
 
-        function filtrarContenedorGeneral(contenedor, query) {
-            if (!contenedor) return;
+        // ======================================================
+        // 0. REGLA INICIAL FLEXIBLE (AÑOS + MESES)
+        // ======================================================
+        function obtenerMesesDisponiblesAnioActual(anioActual, checksMes) {
+            const contenedorMeses = document.getElementById("bloqueMeses") || checksMes[0]?.closest(".checklist, .filter-block") || document;
+            const attrRaw = contenedorMeses?.dataset?.mesesDisponibles;
 
-            const selectorElementos = ".unidad-item-grafica, .unidad-item, .searchable-item, .indicador-item, div[data-clues]";
-            const labels = contenedor.querySelectorAll(selectorElementos);
-            const subAcordeones = contenedor.querySelectorAll("details.sub-acordeon, details");
-
-            if (query === "") {
-                labels.forEach(el => {
-                    if (!el.closest('#bloqueAnios, .bloque-anios, .anios-container')) {
-                        el.style.display = "";
-                    }
-                });
-                subAcordeones.forEach(acc => {
-                    if (!acc.closest('#bloqueAnios, .bloque-anios')) {
-                        acc.style.display = "";
-                        acc.open = false;
-                    }
-                });
-                return;
+            if (attrRaw) {
+                const parsed = attrRaw.split(",").map(m => Number(m.trim())).filter(n => !Number.isNaN(n) && n >= 1 && n <= 12);
+                if (parsed.length > 0) return new Set(parsed);
             }
 
-            subAcordeones.forEach(acc => {
-                if (!acc.closest('#bloqueAnios, .bloque-anios')) {
-                    acc.style.display = "none";
-                    acc.open = false;
-                }
-            });
+            if (Array.isArray(window.MESES_DISPONIBLES_ANIO_ACTUAL) && window.MESES_DISPONIBLES_ANIO_ACTUAL.length > 0) {
+                return new Set(window.MESES_DISPONIBLES_ANIO_ACTUAL.map(Number));
+            }
 
-            labels.forEach(item => {
-                if (item.closest('#bloqueAnios, .bloque-anios, .anios-container')) return;
+            if (Array.isArray(window.datosOriginalesSis) && window.datosOriginalesSis.length > 0) {
+                const mesesDatos = window.datosOriginalesSis
+                    .filter(r => Number(r.anio) === anioActual && r.mes != null)
+                    .map(r => Number(r.mes));
+                if (mesesDatos.length > 0) return new Set(mesesDatos);
+            }
 
-                const text = item.textContent.toLowerCase().trim();
-                const coincide = text.includes(query);
-
-                item.style.display = coincide ? "" : "none";
-
-                if (coincide) {
-                    let padre = item.closest("details");
-                    while (padre) {
-                        padre.style.display = "";
-                        padre.open = true;
-                        padre = padre.parentElement.closest("details");
-                    }
-                }
-            });
+            const mesCalendario = new Date().getMonth() + 1;
+            const todosMeses = checksMes.map(cb => Number(cb.value)).filter(n => !Number.isNaN(n) && n >= 1 && n <= 12);
+            const filtrados = todosMeses.filter(m => m <= mesCalendario);
+            return new Set(filtrados.length > 0 ? filtrados : todosMeses);
         }
+
+        function aplicarReglaAniosYMesesPorDefecto(forzarEstadoInicial = false) {
+            const checksAnio = Array.from(document.querySelectorAll('.sis-filtro-anio, input[name="anio"], input[name="anios"]'));
+            const checksMes = Array.from(document.querySelectorAll('.sis-filtro-mes, input[name="mes"], input[name="meses"]'));
+
+            const aniosNums = checksAnio.map(cb => Number(cb.value)).filter(n => !Number.isNaN(n));
+            const anioActual = aniosNums.length > 0 ? Math.max(...aniosNums) : new Date().getFullYear();
+            const anioAnterior = anioActual - 1;
+            const aniosBase = new Set([String(anioActual), String(anioAnterior)]);
+
+            const hayAlgunAnioMarcado = checksAnio.some(cb => cb.checked);
+            if (forzarEstadoInicial || !hayAlgunAnioMarcado) {
+                checksAnio.forEach(cb => {
+                    const val = String(cb.value).trim();
+                    cb.checked = aniosBase.has(val);
+                });
+            }
+
+            const mesesDisponiblesActual = obtenerMesesDisponiblesAnioActual(anioActual, checksMes);
+            const soloAnioActualMarcado = checksAnio.some(cb => cb.checked && Number(cb.value) === anioActual)
+                && !checksAnio.some(cb => cb.checked && Number(cb.value) !== anioActual);
+
+            const hayAlgunMesMarcado = checksMes.some(cb => cb.checked);
+            if (forzarEstadoInicial || !hayAlgunMesMarcado) {
+                checksMes.forEach(cb => {
+                    const numMes = Number(cb.value);
+                    cb.checked = soloAnioActualMarcado ? mesesDisponiblesActual.has(numMes) : true;
+                });
+            }
+
+            return { anioActual, anioAnterior, aniosBase, mesesDisponiblesActual };
+        }
+
+        // Estado inicial flexible (respeta cambios del usuario durante la sesión)
+        aplicarReglaAniosYMesesPorDefecto(true);
+        window.resetearAniosYMesesBaseSis = () => aplicarReglaAniosYMesesPorDefecto(true);
 
         // ======================================================
         // 1. OBTENCIÓN ROBUSTA DE POPOVERS Y BOTONES
         // ======================================================
-        const obtenerBotonUnidades = () => {
-            return document.getElementById(`btnUnidades${sufijo}`) ||
-                document.getElementById("btnUnidadesSis") ||
-                document.getElementById("btnUnidadesUrgencias") ||
-                document.getElementById("btnUnidadesUrg") ||
-                document.getElementById("btnUnidadesIndicadores") ||
-                document.getElementById("btnUnidadesEgresos") ||
-                document.getElementById("btnUnidades");
-        };
+        const obtenerBotonUnidades = () =>
+            document.getElementById(`btnUnidades${sufijo}`) ||
+            document.getElementById("btnUnidadesSis") ||
+            document.getElementById("btnUnidadesUrgencias") ||
+            document.getElementById("btnUnidadesUrg") ||
+            document.getElementById("btnUnidadesIndicadores") ||
+            document.getElementById("btnUnidadesEgresos") ||
+            document.getElementById("btnUnidades");
 
-        const obtenerPopoverUnidades = () => {
-            return document.getElementById(`popoverUnidades${sufijo}`) ||
-                document.getElementById("popoverUnidadesSis") ||
-                document.getElementById("popoverUnidadesUrgencias") ||
-                document.getElementById("popoverUnidadesUrg") ||
-                document.getElementById("popoverUnidadesIndicadores") ||
-                document.getElementById("popoverUnidadesEgresos") ||
-                document.getElementById("popoverUnidades") ||
-                document.querySelector(".popover-unidades");
-        };
+        const obtenerPopoverUnidades = () =>
+            document.getElementById(`popoverUnidades${sufijo}`) ||
+            document.getElementById("popoverUnidadesSis") ||
+            document.getElementById("popoverUnidadesUrgencias") ||
+            document.getElementById("popoverUnidadesUrg") ||
+            document.getElementById("popoverUnidadesIndicadores") ||
+            document.getElementById("popoverUnidadesEgresos") ||
+            document.getElementById("popoverUnidades") ||
+            document.querySelector(".popover-unidades");
 
         const btnJurisdicciones = document.getElementById("btnJurisdicciones");
         const popoverJurisdicciones = document.getElementById("popoverJurisdicciones");
@@ -1703,47 +1738,32 @@
         function actualizarRelacionJurisdiccionMunicipio() {
             const popoverMun = document.getElementById('popoverMunicipios');
             const popoverJur = document.getElementById('popoverJurisdicciones');
-
             if (!popoverMun || !popoverJur) return;
 
-            // 1. Obtener las jurisdicciones seleccionadas limpiando espacios y ceros iniciales ("01" -> "1")
             const checksJur = popoverJur.querySelectorAll('input[type="checkbox"]:checked');
-            const jurSeleccionadas = Array.from(checksJur).map(cb =>
-                String(cb.value).trim().replace(/^0+/, '')
-            );
-
+            const jurSeleccionadas = Array.from(checksJur).map(cb => String(cb.value).trim().replace(/^0+/, ''));
             const itemsMunicipio = popoverMun.querySelectorAll('.popover-item');
 
-            // 2. Si no hay jurisdicciones seleccionadas, mostrar TODOS los municipios
             if (jurSeleccionadas.length === 0) {
-                itemsMunicipio.forEach(item => {
-                    item.style.setProperty('display', 'block', 'important');
-                });
+                itemsMunicipio.forEach(item => item.style.setProperty('display', 'block', 'important'));
                 return;
             }
 
-            // 3. Evaluar cada municipio
             itemsMunicipio.forEach(item => {
                 const input = item.querySelector('input[type="checkbox"]');
                 if (!input) return;
-
-                // Leer el atributo data-jurisdiccion del elemento o del checkbox
                 const rawJur = item.getAttribute('data-jurisdiccion') || input.getAttribute('data-jurisdiccion') || '';
                 const jurMunicipio = String(rawJur).trim().replace(/^0+/, '');
 
-                // Si coincide con las jurisdicciones seleccionadas, mostrarlo
                 if (jurSeleccionadas.includes(jurMunicipio)) {
                     item.style.setProperty('display', 'block', 'important');
                 } else {
                     item.style.setProperty('display', 'none', 'important');
-                    if (input.checked) {
-                        input.checked = false; // Desmarcar municipios que queden ocultos
-                    }
+                    if (input.checked) input.checked = false;
                 }
             });
         }
 
-        // Escuchadores de eventos
         document.addEventListener('change', (e) => {
             if (e.target.matches('#popoverJurisdicciones input[name="jurisdicciones"]')) {
                 actualizarRelacionJurisdiccionMunicipio();
@@ -1769,26 +1789,20 @@
         if (selectNivel) {
             selectNivel.addEventListener('change', function () {
                 const val = this.value;
-
                 if (val === 'clues') {
                     if (blockUnidades) blockUnidades.style.display = 'block';
                     if (blockJurisdicciones) blockJurisdicciones.style.display = 'block';
                     if (blockMunicipios) blockMunicipios.style.display = 'block';
-                }
-                else if (val === 'jurisdiccion') {
+                } else if (val === 'jurisdiccion') {
                     if (blockUnidades) blockUnidades.style.display = 'none';
                     if (blockJurisdicciones) blockJurisdicciones.style.display = 'block';
                     if (blockMunicipios) blockMunicipios.style.display = 'block';
-                }
-                else if (val === 'municipio') {
+                } else if (val === 'municipio') {
                     if (blockUnidades) blockUnidades.style.display = 'none';
                     if (blockJurisdicciones) blockJurisdicciones.style.display = 'none';
                     if (blockMunicipios) blockMunicipios.style.display = 'block';
                 }
-
-                if (typeof ejecutarCargaGraficaYDatos === "function") {
-                    ejecutarCargaGraficaYDatos();
-                }
+                if (typeof ejecutarCargaGraficaYDatos === "function") ejecutarCargaGraficaYDatos();
             });
         }
 
@@ -1809,8 +1823,7 @@
                 if (pop === popoverMunicipios) {
                     actualizarRelacionJurisdiccionMunicipio();
                 } else {
-                    const items = pop.querySelectorAll(".popover-item, label, .form-check, .check-unidad, div");
-                    items.forEach(item => {
+                    pop.querySelectorAll(".popover-item, label, .form-check, .check-unidad, div").forEach(item => {
                         if (!item.closest('.popover-actions') && !item.classList.contains('filter-label')) {
                             item.style.display = "";
                         }
@@ -1818,9 +1831,7 @@
                 }
 
                 const inputBusqueda = pop.querySelector('input[type="text"], input[type="search"]');
-                if (inputBusqueda) {
-                    inputBusqueda.value = "";
-                }
+                if (inputBusqueda) inputBusqueda.value = "";
             }
         };
 
@@ -1844,8 +1855,7 @@
             if (targetBtnUnidades) {
                 e.preventDefault();
                 e.stopPropagation();
-                const pop = obtenerPopoverUnidades();
-                togglePopoverVisibilidad(pop);
+                togglePopoverVisibilidad(obtenerPopoverUnidades());
             }
         });
 
@@ -1875,21 +1885,17 @@
             const targetDetail = e.target;
             if (targetDetail && targetDetail.tagName === "DETAILS" && targetDetail.open) {
                 if (targetDetail.closest('#bloqueAnios, .bloque-anios, #bloqueMeses')) return;
-
                 const padre = targetDetail.parentElement;
                 if (padre) {
-                    const hermanos = padre.querySelectorAll(":scope > details");
-                    hermanos.forEach((hermano) => {
-                        if (hermano !== targetDetail && hermano.open) {
-                            hermano.open = false;
-                        }
+                    padre.querySelectorAll(":scope > details").forEach((hermano) => {
+                        if (hermano !== targetDetail && hermano.open) hermano.open = false;
                     });
                 }
             }
         }, true);
 
         // ======================================================
-        // 2. BUSCADORES INTERNOS LOCALES (RESOLUCIÓN DINÁMICA)
+        // 2. BUSCADORES INTERNOS LOCALES
         // ======================================================
         function asociarBuscadorInterno(getResolverFn, obtenerPopFn) {
             document.addEventListener("input", function (e) {
@@ -1898,23 +1904,14 @@
 
                 const query = targetInput.value.toLowerCase().trim();
                 const contenedorPop = typeof obtenerPopFn === "function" ? obtenerPopFn() : obtenerPopFn;
-
                 if (!contenedorPop) return;
 
-                const items = contenedorPop.querySelectorAll(".popover-item, label, .form-check, .check-unidad");
-
-                items.forEach(item => {
-                    if (item.closest('.popover-actions') || item.classList.contains('filter-label') || item.classList.contains('popover-header')) {
-                        return;
-                    }
-
+                contenedorPop.querySelectorAll(".popover-item, label, .form-check, .check-unidad").forEach(item => {
+                    if (item.closest('.popover-actions') || item.classList.contains('filter-label') || item.classList.contains('popover-header')) return;
                     const texto = item.textContent.toLowerCase();
                     if (query === "") {
-                        if (contenedorPop === popoverMunicipios) {
-                            actualizarRelacionJurisdiccionMunicipio();
-                        } else {
-                            item.style.display = "";
-                        }
+                        if (contenedorPop === popoverMunicipios) actualizarRelacionJurisdiccionMunicipio();
+                        else item.style.display = "";
                     } else {
                         item.style.display = texto.includes(query) ? "" : "none";
                     }
@@ -1922,54 +1919,31 @@
             });
         }
 
-        asociarBuscadorInterno(() => {
-            return document.getElementById(`buscarUnidad${sufijo}`) ||
-                document.getElementById("buscarUnidadSis") ||
-                document.getElementById("buscarUnidadUrgencias") ||
-                document.getElementById("buscarUnidadIndicadores") ||
-                document.getElementById("buscarUnidadEgresos") ||
-                document.getElementById("buscarUnidad") ||
-                document.querySelector(".popover-unidades input[type='text']");
-        }, obtenerPopoverUnidades);
-
+        asociarBuscadorInterno(() => document.getElementById(`buscarUnidad${sufijo}`) || document.getElementById("buscarUnidadSis") || document.getElementById("buscarUnidadUrgencias") || document.getElementById("buscarUnidadIndicadores") || document.getElementById("buscarUnidadEgresos") || document.getElementById("buscarUnidad") || document.querySelector(".popover-unidades input[type='text']"), obtenerPopoverUnidades);
         asociarBuscadorInterno(() => buscarJurisdiccion, () => popoverJurisdicciones);
         asociarBuscadorInterno(() => buscarMunicipio, () => popoverMunicipios);
-
-        asociarBuscadorInterno(() => {
-            return document.getElementById(`buscarServicio${sufijo}`) ||
-                document.getElementById("buscarServicio") ||
-                document.querySelector("#popoverServicio input[type='text']");
-        }, () => popoverServicio || document.getElementById(`popoverServicio${sufijo}`));
-
-        asociarBuscadorInterno(() => {
-            return document.getElementById(`buscarAfeccion${sufijo}`) ||
-                document.getElementById("buscarAfeccion") ||
-                document.querySelector("#popoverAfecciones input[type='text']");
-        }, () => popoverAfecciones || document.getElementById(`popoverAfecciones${sufijo}`));
+        asociarBuscadorInterno(() => document.getElementById(`buscarServicio${sufijo}`) || document.getElementById("buscarServicio") || document.querySelector("#popoverServicio input[type='text']"), () => popoverServicio || document.getElementById(`popoverServicio${sufijo}`));
+        asociarBuscadorInterno(() => document.getElementById(`buscarAfeccion${sufijo}`) || document.getElementById("buscarAfeccion") || document.querySelector("#popoverAfecciones input[type='text']"), () => popoverAfecciones || document.getElementById(`popoverAfecciones${sufijo}`));
 
         // ======================================================
         // 3. RECUPERACIÓN AISLADA DE UNIDADES Y DRAG & DROP
         // ======================================================
         function obtenerCheckboxesUnidades() {
             const pop = obtenerPopoverUnidades();
-            if (!pop) return [];
-            return Array.from(pop.querySelectorAll('input[type="checkbox"]'));
+            return pop ? Array.from(pop.querySelectorAll('input[type="checkbox"]')) : [];
         }
 
         function extraerTextoLimpio(cb) {
             const parent = cb.closest('.popover-item') || cb.closest('label') || cb.closest('.check-unidad') || cb.closest('.form-check') || cb.parentElement;
             let nombreText = parent ? parent.innerText.trim() : cb.value;
             const partes = nombreText.split(/\s+/);
-            if (partes.length > 1 && partes[0] === cb.value) {
-                nombreText = partes.slice(1).join(" ");
-            }
+            if (partes.length > 1 && partes[0] === cb.value) nombreText = partes.slice(1).join(" ");
             return nombreText;
         }
 
         function cargarUnidadesEnGrafica() {
             const containerGrafica = document.getElementById("listaUnidades");
             if (!containerGrafica) return;
-
             const checkboxes = obtenerCheckboxesUnidades();
             if (checkboxes.length === 0) return;
 
@@ -1982,22 +1956,18 @@
                 agregados.add(clues);
 
                 const nombreText = extraerTextoLimpio(cb);
-
                 const div = document.createElement("div");
                 div.className = "unidad-item-grafica";
                 div.style.cssText = "display: flex; align-items: center; padding: 6px 8px; margin: 2px 0; cursor: grab; color: #f8fafc; font-size: 11px; border-radius: 4px; transition: background 0.2s;";
                 div.dataset.clues = clues;
                 div.dataset.nombre = nombreText;
-
                 div.innerHTML = `<i class="bi bi-hospital me-2" style="color: #3b82f6;"></i><span>${nombreText}</span>`;
-
                 div.setAttribute("draggable", "true");
+
                 div.addEventListener("dragstart", (e) => {
-                    const data = { type: 'unidad', value: clues, nombre: nombreText };
-                    e.dataTransfer.setData("text", JSON.stringify(data));
+                    e.dataTransfer.setData("text", JSON.stringify({ type: 'unidad', value: clues, nombre: nombreText }));
                     div.style.opacity = "0.5";
                 });
-
                 div.addEventListener("dragend", () => div.style.opacity = "1");
                 div.addEventListener("mouseenter", () => div.style.background = "#1f2937");
                 div.addEventListener("mouseleave", () => div.style.background = "transparent");
@@ -2025,54 +1995,18 @@
         // ======================================================
         // 4. GETTERS GLOBALES
         // ======================================================
-        function obtenerCheckboxesUnidadesGlobal() {
-            const checkboxes = obtenerCheckboxesUnidades();
-            return checkboxes.filter(cb => cb.checked).map(cb => cb.value);
-        }
+        const obtenerCheckboxesUnidadesGlobal = () => obtenerCheckboxesUnidades().filter(cb => cb.checked).map(cb => cb.value);
+        const obtenerJurisdiccionesSeleccionadasGlobal = () => popoverJurisdicciones ? Array.from(popoverJurisdicciones.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value) : [];
+        const obtenerMunicipiosSeleccionadosGlobal = () => popoverMunicipios ? Array.from(popoverMunicipios.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value) : [];
+        const obtenerAniosSeleccionadosGlobal = () => Array.from(document.querySelectorAll('.sis-filtro-anio:checked, input[name="anio"]:checked, input[name="anios"]:checked')).map(cb => cb.value);
+        const obtenerMesesSeleccionadosGlobal = () => Array.from(document.querySelectorAll('.sis-filtro-mes:checked, input[name="mes"]:checked, input[name="meses"]:checked')).map(cb => cb.value);
+        const obtenerServiciosSeleccionadosGlobal = () => popoverServicio ? Array.from(popoverServicio.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value) : [];
+        const obtenerAfeccionesSeleccionadasGlobal = () => popoverAfecciones ? Array.from(popoverAfecciones.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value) : [];
 
-        function obtenerJurisdiccionesSeleccionadasGlobal() {
-            if (!popoverJurisdicciones) return [];
-            const checkboxes = popoverJurisdicciones.querySelectorAll('input[type="checkbox"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        function obtenerMunicipiosSeleccionadosGlobal() {
-            if (!popoverMunicipios) return [];
-            const checkboxes = popoverMunicipios.querySelectorAll('input[type="checkbox"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        function obtenerAniosSeleccionadosGlobal() {
-            const checkboxes = document.querySelectorAll('.sis-filtro-anio:checked, input[name="anio"]:checked, input[name="anios"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        function obtenerMesesSeleccionadosGlobal() {
-            const checkboxes = document.querySelectorAll('.sis-filtro-mes:checked, input[name="mes"]:checked, input[name="meses"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        function obtenerServiciosSeleccionadosGlobal() {
-            if (!popoverServicio) return [];
-            const checkboxes = popoverServicio.querySelectorAll('input[type="checkbox"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        function obtenerAfeccionesSeleccionadasGlobal() {
-            if (!popoverAfecciones) return [];
-            const checkboxes = popoverAfecciones.querySelectorAll('input[type="checkbox"]:checked');
-            return Array.from(checkboxes).map(cb => cb.value);
-        }
-
-        window.getUnidadesSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesRepSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesSisSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesSISSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesSis = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesUrgSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesUrgenciasSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesEgresosSeleccionadas = obtenerCheckboxesUnidadesGlobal;
-        window.getUnidadesIndicadoresSeleccionadas = obtenerCheckboxesUnidadesGlobal;
+        window.getUnidadesSeleccionadas = window.getUnidadesRepSeleccionadas = window.getUnidadesSisSeleccionadas =
+            window.getUnidadesSISSeleccionadas = window.getUnidadesSis = window.getUnidadesUrgSeleccionadas =
+            window.getUnidadesUrgenciasSeleccionadas = window.getUnidadesEgresosSeleccionadas =
+            window.getUnidadesIndicadoresSeleccionadas = obtenerCheckboxesUnidadesGlobal;
 
         window.getJurisdiccionesSeleccionadas = obtenerJurisdiccionesSeleccionadasGlobal;
         window.getMunicipiosSeleccionados = obtenerMunicipiosSeleccionadosGlobal;
@@ -2085,16 +2019,11 @@
         // 5. REFRESCAR TABLAS Y GRÁFICAS
         // ======================================================
         function ejecutarGraficasSis() {
-            if (typeof renderGraficaPorUnidad === "function") renderGraficaPorUnidad();
-            if (typeof renderGraficaPorAnio === "function") renderGraficaPorAnio();
-            if (typeof renderGraficaMensual === "function") renderGraficaMensual();
-            if (typeof renderGraficaSis === "function") renderGraficaSis();
-            if (typeof actualizarGraficaSis === "function") actualizarGraficaSis();
-            if (typeof cargarGraficaSis === "function") cargarGraficaSis();
-            if (typeof dibujarGraficaSis === "function") dibujarGraficaSis();
-            if (typeof renderGraficaSecundariaSis === "function") renderGraficaSecundariaSis();
-            if (typeof actualizarGraficaTabla === "function") actualizarGraficaTabla();
-            if (typeof renderChartSis === "function") renderChartSis();
+            ["renderGraficaPorUnidad", "renderGraficaPorAnio", "renderGraficaMensual", "renderGraficaSis",
+             "actualizarGraficaSis", "cargarGraficaSis", "dibujarGraficaSis", "renderGraficaSecundariaSis",
+             "actualizarGraficaTabla", "renderChartSis"].forEach(fn => {
+                if (typeof window[fn] === "function") window[fn]();
+            });
         }
 
         async function ejecutarCargaGraficaYDatos() {
@@ -2128,29 +2057,19 @@
             window.filtrosSis = Object.assign(window.filtrosSis || {}, payloadFiltros);
             window.filtros = Object.assign(window.filtros || {}, payloadFiltros);
 
-            if (typeof window.cargarDatosSis === "function") await window.cargarDatosSis();
-            if (typeof window.ejecutarFiltradoSis === "function") await window.ejecutarFiltradoSis();
-            if (typeof cargarTablaSis === "function") await cargarTablaSis();
-            if (typeof cargarDatos === "function") await cargarDatos();
-            if (typeof cargarDatosUrgencias === "function") await cargarDatosUrgencias();
-            if (typeof cargarDatosIndicadores === "function") await cargarDatosIndicadores();
-            if (typeof cargarDatosEgresos === "function") await cargarDatosEgresos();
+            for (const fnName of ["cargarDatosSis", "ejecutarFiltradoSis", "cargarTablaSis", "cargarDatos", "cargarDatosUrgencias", "cargarDatosIndicadores", "cargarDatosEgresos"]) {
+                if (typeof window[fnName] === "function") await window[fnName]();
+            }
 
             document.dispatchEvent(new CustomEvent("aplicarFiltroUnidades", { detail: payloadFiltros }));
 
-            if (typeof ejecutarGraficasSis === "function") ejecutarGraficasSis();
-            if (typeof actualizarGraficaDrag === "function") actualizarGraficaDrag();
-            if (typeof renderGraficaUrg === "function") renderGraficaUrg();
-            if (typeof renderGraficaIndicadores === "function") renderGraficaIndicadores();
-            if (typeof renderGraficaEgresos === "function") renderGraficaEgresos();
+            ejecutarGraficasSis();
+            for (const fnName of ["actualizarGraficaDrag", "renderGraficaUrg", "renderGraficaIndicadores", "renderGraficaEgresos"]) {
+                if (typeof window[fnName] === "function") window[fnName]();
+            }
 
             await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 100)));
-
-            if (typeof ocultarCargandoGrafica === "function") {
-                ocultarCargandoGrafica();
-            } else if (typeof window.ocultarCargandoGrafica === "function") {
-                window.ocultarCargandoGrafica();
-            }
+            if (typeof window.ocultarCargandoGrafica === "function") window.ocultarCargandoGrafica();
         }
 
         // ======================================================
@@ -2167,278 +2086,132 @@
 
         document.addEventListener("click", (e) => {
             const btnEncontrado = e.target.closest(selectoresBotonesAccion.join(", "));
-            if (btnEncontrado) {
-                e.preventDefault();
+            if (!btnEncontrado) return;
+            e.preventDefault();
 
-                const cerrar = (pop) => {
-                    if (pop) {
-                        pop.classList.remove("open");
-                        pop.style.display = "none";
-                    }
-                };
+            [obtenerPopoverUnidades(), popoverJurisdicciones, popoverMunicipios, popoverServicio, popoverAfecciones].forEach(pop => {
+                if (pop) { pop.classList.remove("open"); pop.style.display = "none"; }
+            });
 
-                cerrar(obtenerPopoverUnidades());
-                cerrar(popoverJurisdicciones);
-                cerrar(popoverMunicipios);
-                cerrar(popoverServicio);
-                cerrar(popoverAfecciones);
+            const loader = document.getElementById("loaderOverlay");
+            if (loader) loader.style.display = "flex";
 
-                const loader = document.getElementById("loaderOverlay");
-                if (loader) loader.style.display = "flex";
-
-                setTimeout(async () => {
-                    try {
-                        await ejecutarCargaGraficaYDatos();
-                    } catch (error) {
-                        console.error("Error al actualizar datos y gráficas:", error);
-                    } finally {
-                        if (loader) loader.style.display = "none";
-                    }
-                }, 50);
-            }
+            setTimeout(async () => {
+                try { await ejecutarCargaGraficaYDatos(); }
+                catch (error) { console.error("Error al actualizar datos y gráficas:", error); }
+                finally { if (loader) loader.style.display = "none"; }
+            }, 50);
         });
 
         document.getElementById("limpiarJurisdicciones")?.addEventListener("click", () => {
-            if (popoverJurisdicciones) {
-                popoverJurisdicciones.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-                actualizarRelacionJurisdiccionMunicipio();
-            }
+            popoverJurisdicciones?.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            actualizarRelacionJurisdiccionMunicipio();
         });
-
-        document.getElementById("limpiarMunicipios")?.addEventListener("click", () => {
-            if (popoverMunicipios) {
-                popoverMunicipios.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-            }
-        });
-
-        document.getElementById(`limpiarServicios${sufijo}`)?.addEventListener("click", () => {
-            if (popoverServicio) {
-                popoverServicio.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-            }
-        });
-
-        document.getElementById(`limpiarAfecciones${sufijo}`)?.addEventListener("click", () => {
-            if (popoverAfecciones) {
-                popoverAfecciones.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-            }
-        });
+        document.getElementById("limpiarMunicipios")?.addEventListener("click", () => popoverMunicipios?.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false));
+        document.getElementById(`limpiarServicios${sufijo}`)?.addEventListener("click", () => popoverServicio?.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false));
+        document.getElementById(`limpiarAfecciones${sufijo}`)?.addEventListener("click", () => popoverAfecciones?.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false));
 
         document.addEventListener("click", (e) => {
             if (e.target.closest("#limpiarUnidades, #limpiarUnidades" + sufijo + ", [id^='limpiarUnidades']")) {
-                const popUnidades = obtenerPopoverUnidades();
-                if (popUnidades) {
-                    popUnidades.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
-                }
+                obtenerPopoverUnidades()?.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
             }
         });
 
-        const selectorIndicador = document.getElementById("filtroIndicador");
-        if (selectorIndicador) {
-            selectorIndicador.addEventListener("change", function () {
-                if (typeof window.actualizarIndicadorSis === "function") {
-                    window.actualizarIndicadorSis(this.value);
-                }
-            });
-        }
+        document.getElementById("filtroIndicador")?.addEventListener("change", function () {
+            if (typeof window.actualizarIndicadorSis === "function") window.actualizarIndicadorSis(this.value);
+        });
 
         // ======================================================
-        // 7. RESET GENERAL Y ESCUCHA DE CAMBIOS DIRECTOS
+        // 7. RESET GENERAL / NUEVO FILTRO
         // ======================================================
-
-        // Función auxiliar para restaurar el texto visual de TODOS los botones selector
         function restablecerTextosBotones() {
-            // 🟢 Resetea botones de unidades (con cualquier sufijo: Morbi, Mort, Urg, SIS, etc.)
-            document.querySelectorAll('[id^="btnUnidades"], .btn-selector-unidades').forEach(btn => {
-                btn.textContent = "🔍 Seleccionar unidades";
-            });
-
-            // 🟢 Resetea botones de servicios/egresos
-            document.querySelectorAll('[id^="btnServicio"], .btn-selector-servicio').forEach(btn => {
-                btn.textContent = "🔍 Seleccionar Egreso";
-            });
-
-            // 🟢 Resetea botones de afecciones
-            document.querySelectorAll('[id^="btnAfecciones"], .btn-selector-afecciones').forEach(btn => {
-                btn.textContent = "🔍 Seleccionar afecciones";
-            });
-
-            // 🟢 Resetea botones de jurisdicciones y municipios
+            document.querySelectorAll('[id^="btnUnidades"], .btn-selector-unidades').forEach(btn => btn.textContent = "🔍 Seleccionar unidades");
+            document.querySelectorAll('[id^="btnServicio"], .btn-selector-servicio').forEach(btn => btn.textContent = "🔍 Seleccionar Egreso");
+            document.querySelectorAll('[id^="btnAfecciones"], .btn-selector-afecciones').forEach(btn => btn.textContent = "🔍 Seleccionar afecciones");
             const btnJur = document.getElementById("btnJurisdicciones");
             if (btnJur) btnJur.textContent = "🔍 Seleccionar jurisdicciones";
-
             const btnMun = document.getElementById("btnMunicipios");
             if (btnMun) btnMun.textContent = "🔍 Seleccionar municipios";
         }
 
         document.addEventListener("click", function (e) {
-            // Captura clic en cualquier enlace o botón de reset
             const btnReset = e.target.closest(
-                '#btnResetAll, #btnResetSis, #btnResetIndicadores, #btnResetUrgencias, #btnResetEgresos, #btnResetMorb, #btnResetMort, #btnLimpiar, #btnReset' + (typeof sufijo !== 'undefined' ? sufijo : '') + ', .btn-reset, .btn-limpiar, .btn-reset-link, .btn-limpiar-egresos'
+                '#btnResetAll, #btnResetSis, #btnResetIndicadores, #btnResetUrgencias, #btnResetEgresos, #btnResetMorb, #btnResetMort, #btnLimpiar, #btnNuevoFiltro, #btnFiltroNuevo, [data-accion="nuevo-filtro"], #btnReset' + sufijo + ', .btn-reset, .btn-limpiar, .btn-reset-link, .btn-limpiar-egresos'
             );
-
             if (!btnReset) return;
             e.preventDefault();
 
-            // 1. Limpieza general de checkboxes en pantalla
-            document.querySelectorAll('.menu-filtros input[type="checkbox"], .popover-unidades input[type="checkbox"], .popover-servicios input[type="checkbox"], .popover-afecciones input[type="checkbox"], .popover-content input[type="checkbox"]').forEach(cb => {
-                cb.checked = false;
-            });
+            document.querySelectorAll('.menu-filtros input[type="checkbox"], .popover-unidades input[type="checkbox"], .popover-servicios input[type="checkbox"], .popover-afecciones input[type="checkbox"], .popover-content input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.querySelectorAll('input[type="text"], input[type="search"]').forEach(inp => inp.value = "");
 
-            // 2. Limpieza de cajas de texto
-            document.querySelectorAll('input[type="text"], input[type="search"]').forEach(inp => {
-                inp.value = "";
-            });
-
-            // 3. Forzar el cambio de texto de todos los botones ANTES de evaluar vistas específicas
+            aplicarReglaAniosYMesesPorDefecto(true);
             restablecerTextosBotones();
 
-            // 4. Reset seguro de estructuras de datos (Solución a SonarQube S2703)
-            if (window.unidadesSeleccionadas) {
-                if (typeof window.unidadesSeleccionadas.clear === 'function') {
-                    window.unidadesSeleccionadas.clear();
-                } else {
-                    window.unidadesSeleccionadas = [];
+            if (window.unidadesSeleccionadas) typeof window.unidadesSeleccionadas.clear === 'function' ? window.unidadesSeleccionadas.clear() : (window.unidadesSeleccionadas = []);
+            if (window.municipiosSeleccionados) window.municipiosSeleccionados = [];
+            if (window.jurisdiccionesSeleccionadas) window.jurisdiccionesSeleccionadas = [];
+
+            for (const fnReset of [window.resetearVistaIndicadores, window.resetearVistaUrgencias, window.resetearVistaEgresos, window.resetearVistaMorbilidadMortalidad, window.resetearVistaMorbilidad, window.resetearVistaMortalidad]) {
+                if (typeof fnReset === 'function') {
+                    fnReset();
+                    aplicarReglaAniosYMesesPorDefecto(true);
+                    restablecerTextosBotones();
+                    return;
                 }
             }
 
-            if (window.municipiosSeleccionados) {
-                window.municipiosSeleccionados = [];
-            }
-
-            if (window.jurisdiccionesSeleccionadas) {
-                window.jurisdiccionesSeleccionadas = [];
-            }
-
-            // ======================================================
-            // 1. MÓDULO DE INDICADORES
-            // ======================================================
-            if (typeof window.resetearVistaIndicadores === 'function') {
-                window.resetearVistaIndicadores();
-                restablecerTextosBotones();
-                return;
-            }
-
-            // ======================================================
-            // 2. MÓDULO DE URGENCIAS
-            // ======================================================
-            if (typeof window.resetearVistaUrgencias === 'function') {
-                window.resetearVistaUrgencias();
-                restablecerTextosBotones();
-                return;
-            }
-
-            // ======================================================
-            // 3. MÓDULO DE EGRESOS
-            // ======================================================
-            if (typeof window.resetearVistaEgresos === 'function') {
-                window.resetearVistaEgresos();
-                restablecerTextosBotones();
-                return;
-            }
-
-            // ======================================================
-            // 4. MÓDULO DE MORBILIDAD / MORTALIDAD
-            // ======================================================
-            const fnResetMorbMort = window.resetearVistaMorbilidadMortalidad || window.resetearVistaMorbilidad || window.resetearVistaMortalidad;
-            if (typeof fnResetMorbMort === 'function') {
-                fnResetMorbMort();
-                restablecerTextosBotones();
-                return;
-            }
-
-            // ======================================================
-            // 5. MÓDULOS SIS / FALLBACK GENERAL
-            // ======================================================
             if (typeof VARIABLES_DEFAULT !== 'undefined' && typeof variablesPersonalizadasEstado !== 'undefined') {
-                variablesPersonalizadasEstado = typeof structuredClone === 'function'
-                    ? structuredClone(VARIABLES_DEFAULT)
-                    : JSON.parse(JSON.stringify(VARIABLES_DEFAULT));
+                variablesPersonalizadasEstado = typeof structuredClone === 'function' ? structuredClone(VARIABLES_DEFAULT) : JSON.parse(JSON.stringify(VARIABLES_DEFAULT));
             }
 
             const selectModulo = document.getElementById("filtroSisDetalle");
             if (selectModulo) selectModulo.value = "consultas";
-
             const selectVista = document.getElementById("selectTipoVistaTemporal");
             if (selectVista) selectVista.value = "mes";
-
             const selectDesglose = document.getElementById("selectModoDesglose");
             if (selectDesglose) selectDesglose.value = "por_apartado";
 
             if (typeof toggleModoDesglose === 'function') toggleModoDesglose();
             if (typeof renderSubvariables === 'function') renderSubvariables();
 
-            const contenedorSub = document.getElementById("contenedorSubvariables");
-            if (contenedorSub) {
-                contenedorSub.querySelectorAll("input[type='checkbox']").forEach(cb => cb.checked = true);
-            }
+            document.getElementById("contenedorSubvariables")?.querySelectorAll("input[type='checkbox']").forEach(cb => cb.checked = true);
 
-            const selectNivelElem = document.getElementById("selectNivel") || (typeof selectNivel !== 'undefined' ? selectNivel : null);
+            const selectNivelElem = document.getElementById("selectNivel") || selectNivel;
             if (selectNivelElem) selectNivelElem.value = 'clues';
 
-            const contUnidades = document.getElementById("blockUnidades") || (typeof blockUnidades !== 'undefined' ? blockUnidades : null);
-            const contJurisdicciones = document.getElementById("blockJurisdicciones") || (typeof blockJurisdicciones !== 'undefined' ? blockJurisdicciones : null);
-            const contMunicipios = document.getElementById("blockMunicipios") || (typeof blockMunicipios !== 'undefined' ? blockMunicipios : null);
+            const contUnidades = document.getElementById("blockUnidades") || blockUnidades;
+            const contJurisdicciones = document.getElementById("blockJurisdicciones") || blockJurisdicciones;
+            const contMunicipios = document.getElementById("blockMunicipios") || blockMunicipios;
 
             if (contUnidades) contUnidades.style.setProperty('display', 'block', 'important');
             if (contJurisdicciones) contJurisdicciones.style.setProperty('display', 'none', 'important');
             if (contMunicipios) contMunicipios.style.setProperty('display', 'none', 'important');
 
-            if (typeof window.datosOriginalesSis !== 'undefined') {
-                window.datosFiltradosSis = JSON.parse(JSON.stringify(window.datosOriginalesSis));
-            }
-
+            if (typeof window.datosOriginalesSis !== 'undefined') window.datosFiltradosSis = JSON.parse(JSON.stringify(window.datosOriginalesSis));
             if (typeof paginaActual !== 'undefined') paginaActual = 1;
 
-            if (typeof actualizarRelacionJurisdiccionMunicipio === 'function') {
-                actualizarRelacionJurisdiccionMunicipio();
-            }
+            actualizarRelacionJurisdiccionMunicipio();
+            if (typeof cambiarNivel === 'function') cambiarNivel('clues');
+            else if (selectNivelElem) selectNivelElem.dispatchEvent(new Event("change"));
 
-            if (typeof cambiarNivel === 'function') {
-                cambiarNivel('clues');
-            } else if (selectNivelElem) {
-                selectNivelElem.dispatchEvent(new Event("change"));
-            }
-
-            if (contJurisdicciones) contJurisdicciones.style.display = 'none';
-            if (contMunicipios) contMunicipios.style.display = 'none';
-
-            if (typeof actualizarVistas === 'function') {
-                actualizarVistas();
-            } else if (typeof ejecutarFiltradoSis === 'function') {
-                ejecutarFiltradoSis(0);
-            }
+            if (typeof actualizarVistas === 'function') actualizarVistas();
+            else if (typeof ejecutarFiltradoSis === 'function') ejecutarFiltradoSis(0);
         });
 
         // ======================================================
-        // CORRECCIÓN DIRECTA: BUSCADOR EN TIEMPO REAL PARA POPOVERS
+        // 8. BUSCADOR EN TIEMPO REAL PARA POPOVERS
         // ======================================================
         document.addEventListener("input", function (e) {
-            const esBuscadorPopover = e.target.closest(".popover-unidades, .popover-servicios, .popover-afecciones") &&
-                (e.target.matches("input[type='text'], input[type='search']"));
-
-            if (!esBuscadorPopover) return;
+            const popoverContenedor = e.target.closest(".popover-unidades, .popover-servicios, .popover-afecciones");
+            if (!popoverContenedor || !e.target.matches("input[type='text'], input[type='search']")) return;
 
             const textoBusqueda = e.target.value.toLowerCase().trim();
-            const popoverContenedor = e.target.closest(".popover-unidades, .popover-servicios, .popover-afecciones");
-
-            if (!popoverContenedor) return;
-
-            const items = popoverContenedor.querySelectorAll(".popover-item, label.popover-item, .popover-list label, .form-check");
-
-            items.forEach(function (item) {
-                if (item.closest('.popover-actions') || item.classList.contains('filter-label')) {
-                    return;
-                }
-
+            popoverContenedor.querySelectorAll(".popover-item, label.popover-item, .popover-list label, .form-check").forEach(function (item) {
+                if (item.closest('.popover-actions') || item.classList.contains('filter-label')) return;
                 const textoElemento = item.textContent.toLowerCase();
-
-                if (textoBusqueda === "") {
-                    item.style.setProperty("display", "", "important");
-                } else if (textoElemento.includes(textoBusqueda)) {
-                    item.style.setProperty("display", "block", "important");
-                } else {
-                    item.style.setProperty("display", "none", "important");
-                }
+                if (textoBusqueda === "") item.style.setProperty("display", "", "important");
+                else if (textoElemento.includes(textoBusqueda)) item.style.setProperty("display", "block", "important");
+                else item.style.setProperty("display", "none", "important");
             });
         });
     });
