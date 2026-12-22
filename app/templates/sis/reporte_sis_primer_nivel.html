@@ -1689,7 +1689,8 @@
 
 <script>
     (function () {
-        let rutaTablaPrincipalDisponible = true;
+        const STORAGE_KEY_RUTA_404 = "sis_pn_sin_ruta_tabla_principal";
+        let rutaTablaPrincipalDisponible = sessionStorage.getItem(STORAGE_KEY_RUTA_404) !== "1";
 
         function leerAniosSidebar() {
             const desdeHelper = window.getAniosSeleccionados?.();
@@ -1745,16 +1746,40 @@
             );
         }
 
-        window.cargarDatosTablaPrincipal = async function () {
-            const payload = {
-                unidades: window.getUnidadesSeleccionadas?.() || [],
-                jurisdicciones: window.getJurisdiccionesSeleccionadas?.() || [],
-                municipios: window.getMunicipiosSeleccionados?.() || [],
-                anios: leerAniosSidebar(),
-                meses: leerMesesSidebar()
+        // Evita que la carga inicial dispare el POST 404 si ya sabes que la ruta no existe
+        if (typeof aplicarFiltroInicialSisPN === "function") {
+            const originalInicio = aplicarFiltroInicialSisPN;
+            aplicarFiltroInicialSisPN = function () {
+                const prevFetch = window.fetch;
+                if (!rutaTablaPrincipalDisponible) {
+                    window.fetch = function (url, opts) {
+                        if (String(url).includes("/api/filtrar_tabla_principal")) {
+                            return Promise.resolve(new Response(JSON.stringify({
+                                status: "success",
+                                data: filtrarLocalSis(sisResultadosIniciales)
+                            }), { status: 200, headers: { "Content-Type": "application/json" } }));
+                        }
+                        return prevFetch.apply(this, arguments);
+                    };
+                }
+                try {
+                    return originalInicio.apply(this, arguments);
+                } finally {
+                    window.fetch = prevFetch;
+                }
             };
+        }
 
+        window.cargarDatosTablaPrincipal = async function () {
             if (rutaTablaPrincipalDisponible) {
+                const payload = {
+                    unidades: window.getUnidadesSeleccionadas?.() || [],
+                    jurisdicciones: window.getJurisdiccionesSeleccionadas?.() || [],
+                    municipios: window.getMunicipiosSeleccionados?.() || [],
+                    anios: leerAniosSidebar(),
+                    meses: leerMesesSidebar()
+                };
+
                 try {
                     const resp = await fetch("/sis_primer_nivel/api/filtrar_tabla_principal", {
                         method: "POST",
@@ -1764,6 +1789,7 @@
 
                     if (resp.status === 404) {
                         rutaTablaPrincipalDisponible = false;
+                        sessionStorage.setItem(STORAGE_KEY_RUTA_404, "1");
                     } else if (resp.ok) {
                         const res = await resp.json();
                         if (res.status === "success" && Array.isArray(res.data)) {
@@ -1773,10 +1799,10 @@
                     }
                 } catch (_) {
                     rutaTablaPrincipalDisponible = false;
+                    sessionStorage.setItem(STORAGE_KEY_RUTA_404, "1");
                 }
             }
 
-            // Fallback local cuando el endpoint 404 no existe
             pintarTablaYGraficasSuperiores(filtrarLocalSis(sisResultadosIniciales));
         };
 
