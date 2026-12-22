@@ -1,7 +1,7 @@
 <div id="sidebar">
     {% set meses = {
-    1:"Enero", 2:"Febrero", 3:"Marzo", 4:"Abril", 5:"Mayo", 6:"Junio",
-    7:"Julio", 8:"Agosto", 9:"Septiembre", 10:"Octubre", 11:"Noviembre", 12:"Diciembre"
+        1:"Enero", 2:"Febrero", 3:"Marzo", 4:"Abril", 5:"Mayo", 6:"Junio",
+        7:"Julio", 8:"Agosto", 9:"Septiembre", 10:"Octubre", 11:"Noviembre", 12:"Diciembre"
     } %}
 
     {% set es_home = (request.blueprint == 'bienvenida' or request.args.get('home') == '1') %}
@@ -19,8 +19,7 @@
                     style="font-size: 0.65rem; letter-spacing: 0.5px;">Bienvenido</span>
                 <strong class="text-white fw-bold d-block text-truncate" style="font-size: 0.82rem;">
                     {% set primer_nombre = current_user.nombre.split()[0] if current_user.nombre else '' %}
-                    {% set primer_apellido = current_user.primer_apellido.split()[0] if current_user.primer_apellido
-                    else '' %}
+                    {% set primer_apellido = current_user.primer_apellido.split()[0] if current_user.primer_apellido else '' %}
                     {{ primer_nombre }} {{ primer_apellido }}
                 </strong>
             </div>
@@ -127,18 +126,13 @@
                         <a href="{{ url_for('admin.subir_zip_egresos') }}" class="menu-item py-1">📦 BD Egresos</a>
                         <a href="{{ url_for('admin.subir_zip_urgencias') }}" class="menu-item py-1">📦 BD Urgencias</a>
                         <a href="{{ url_for('admin.subir_csv_sis') }}" class="menu-item py-1">📦 BD SIS</a>
-                        <a href="{{ url_for('admin.subir_csv_sis_primer_nivel') }}" class="menu-item py-1">📦 BD SIS
-                            Primer Nivel</a>
+                        <a href="{{ url_for('admin.subir_csv_sis_primer_nivel') }}" class="menu-item py-1">📦 BD SIS Primer Nivel</a>
                         <a href="{{ url_for('admin.subir_csv_abortos') }}" class="menu-item py-1">📦 BD Abortos</a>
-                        <a href="{{ url_for('admin.subir_csv_afecciones_morbi') }}" class="menu-item py-1">📦 BD
-                            Morbi</a>
-                        <a href="{{ url_for('admin.subir_csv_afecciones_morta') }}" class="menu-item py-1">📦 BD
-                            Morta</a>
+                        <a href="{{ url_for('admin.subir_csv_afecciones_morbi') }}" class="menu-item py-1">📦 BD Morbi</a>
+                        <a href="{{ url_for('admin.subir_csv_afecciones_morta') }}" class="menu-item py-1">📦 BD Morta</a>
                         <a href="{{ url_for('admin.subir_sinerhias') }}" class="menu-item py-1">📦 BD SINERHIAS</a>
-                        <a href="{{ url_for('admin.subir_camas_no_censables') }}" class="menu-item py-1">📦 BD Camas No
-                            Censables</a>
-                        <a href="{{ url_for('admin.subir_equipo_medico') }}" class="menu-item py-1">📦 BD Equipo
-                            Médico</a>
+                        <a href="{{ url_for('admin.subir_camas_no_censables') }}" class="menu-item py-1">📦 BD Camas No Censables</a>
+                        <a href="{{ url_for('admin.subir_equipo_medico') }}" class="menu-item py-1">📦 BD Equipo Médico</a>
                         <a href="{{ url_for('admin.subir_imagenes_agenda') }}" class="menu-item py-1">📦 JPG Agenda</a>
                     </div>
                 </details>
@@ -226,7 +220,6 @@
             </div>
             {% endif %}
 
-
             {# FILTROS: REPORTES (MORBILIDAD / MORTALIDAD) #}
             {% if ruta.startswith('/reportes') %}
             {% set sufijo = tipo|capitalize if tipo else '' %}
@@ -266,8 +259,7 @@
 
                 <!-- TOP RESULTADOS -->
                 <div class="filter-block mb-2">
-                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Top
-                        resultados</label>
+                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Top resultados</label>
                     <select id="filtroTop{{ sufijo }}" class="form-select form-select-sm py-1"
                         style="font-size: 0.75rem;">
                         <option value="">Todos</option>
@@ -286,8 +278,7 @@
 
                 <!-- POPOVER: UNIDADES -->
                 <div class="popover-unidades" id="popoverUnidades{{ sufijo }}" style="display: none;">
-                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar
-                        unidad</label>
+                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar unidad</label>
                     <input type="text" id="buscarUnidad{{ sufijo }}"
                         class="input-text form-control form-control-sm mb-2" placeholder="Escribe para filtrar...">
 
@@ -310,16 +301,14 @@
 
                 <!-- SERVICIO DE EGRESO -->
                 <div class="filter-block mb-2">
-                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Servicio de
-                        egreso</label>
+                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Servicio de egreso</label>
                     <button type="button" class="btn-selector btn btn-sm btn-outline-light w-100 text-start py-1"
                         id="btnServicio{{ sufijo }}" style="font-size: 0.75rem;">🔍 Seleccionar Egreso</button>
                 </div>
 
-                <!-- 🟢 POPOVER: SERVICIOS DE EGRESO (CORREGIDO CON 'servicio_disponibles') -->
+                <!-- POPOVER: SERVICIOS DE EGRESO -->
                 <div class="popover-unidades" id="popoverServicio{{ sufijo }}" style="display: none;">
-                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar
-                        Servicio</label>
+                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar Servicio</label>
                     <input type="text" id="buscarServicio{{ sufijo }}"
                         class="input-text form-control form-control-sm mb-2" placeholder="Escribe para filtrar...">
 
@@ -351,16 +340,14 @@
 
                 <!-- AFECCIONES PRINCIPALES -->
                 <div class="filter-block mb-2">
-                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Afecciones
-                        principales</label>
+                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Afecciones principales</label>
                     <button type="button" class="btn-selector btn btn-sm btn-outline-light w-100 text-start py-1"
                         id="btnAfecciones{{ sufijo }}" style="font-size: 0.75rem;">🔍 Seleccionar afecciones</button>
                 </div>
 
                 <!-- POPOVER: AFECCIONES PRINCIPALES -->
                 <div class="popover-unidades" id="popoverAfecciones{{ sufijo }}" style="display: none;">
-                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar
-                        afección</label>
+                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar afección</label>
                     <input type="text" id="buscarAfeccion{{ sufijo }}"
                         class="input-text form-control form-control-sm mb-2" placeholder="Escribe para filtrar...">
 
@@ -391,7 +378,6 @@
             </div>
             {% endif %}
 
-
             {# FILTROS: URGENCIAS #}
             {% if ruta.startswith('/urgencias') %}
             <div class="menu-filtros mt-2 pt-2 border-top border-secondary border-opacity-25">
@@ -421,10 +407,9 @@
                         id="btnUnidades" style="font-size: 0.75rem;">🔍 Seleccionar unidades</button>
                 </div>
 
-                <!-- 🟢 POPOVER / MODAL DE UNIDADES RECUPERADO -->
+                <!-- POPOVER: UNIDADES -->
                 <div class="popover-unidades" id="popoverUnidades" style="display: none;">
-                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar
-                        unidad</label>
+                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar unidad</label>
                     <input type="text" id="buscarUnidad" class="input-text form-control form-control-sm mb-2"
                         placeholder="Escribe para filtrar...">
 
@@ -462,9 +447,7 @@
             </div>
             {% endif %}
 
-
-            {% set path_actual = request.path if request is defined and request.path is defined else (ruta if ruta is
-            defined else '') %}
+            {% set path_actual = request.path if request is defined and request.path is defined else (ruta if ruta is defined else '') %}
 
             {# ====================================================== #}
             {# 1. FILTROS: SIS PRIMER NIVEL #}
@@ -472,8 +455,7 @@
             {% if path_actual.startswith('/sis_primer_nivel') %}
             <div class="menu-filtros mt-2 pt-2 border-top border-secondary border-opacity-25">
                 <div class="header-filtros d-flex justify-content-between align-items-center mb-2">
-                    <span class="menu-section fw-bold text-info" style="font-size: 0.75rem;">🔍 FILTROS PRIMER
-                        NIVEL</span>
+                    <span class="menu-section fw-bold text-info" style="font-size: 0.75rem;">🔍 FILTROS PRIMER NIVEL</span>
                     <button type="button" id="btnResetAll"
                         class="btn-reset-link border-0 bg-transparent text-warning p-0"
                         style="font-size: 0.72rem;">Nuevo filtro</button>
@@ -488,8 +470,8 @@
                         {% set anios_objetivo = [anio_max, anio_max - 1] if anio_max is not none else [] %}
                         {% for a in anios_lista %}
                         <label class="check-item badge bg-dark border border-secondary fw-normal p-1 cursor-pointer">
-                            <input type="checkbox" class="sis-filtro-anio filtro-anio" name="anios" value="{{ a }}" {%
-                                if a in anios_objetivo %}checked{% endif %}> {{ a }}
+                            <input type="checkbox" class="sis-filtro-anio filtro-anio" name="anios" value="{{ a }}"
+                                {% if a in anios_objetivo %}checked{% endif %}> {{ a }}
                         </label>
                         {% endfor %}
                     </div>
@@ -497,8 +479,7 @@
 
                 <!-- VER DATOS POR -->
                 <div class="filter-block mb-2">
-                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Ver datos
-                        por:</label>
+                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Ver datos por:</label>
                     <select id="selectNivelAgrupacion" class="form-select form-select-sm py-1"
                         style="font-size: 0.75rem;">
                         <option value="clues" selected>Unidades</option>
@@ -536,8 +517,7 @@
 
                 <!-- JURISDICCIONES -->
                 <div class="filter-block mb-2" id="blockJurisdicciones" style="display: none;">
-                    <label class="filter-label d-block text-white-50 mb-1"
-                        style="font-size: 0.72rem;">Jurisdicción</label>
+                    <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Jurisdicción</label>
                     <button type="button" class="btn-selector btn btn-sm btn-outline-light w-100 text-start py-1"
                         id="btnJurisdicciones" style="font-size: 0.75rem;">🔍 Seleccionar jurisdicciones</button>
                 </div>
@@ -578,12 +558,9 @@
                         placeholder="Escribe para filtrar...">
                     <div class="popover-list overflow-y-auto mb-2" style="max-height: 150px;">
                         {% for m in municipios_disponibles | default([]) %}
-                        {% set nombre_mun = m.nombre if m.nombre is defined else (m['nombre'] if m is mapping and
-                        'nombre' in m else m) %}
-                        {% set jur_raw = m.jurisdiccion if m.jurisdiccion is defined else (m['jurisdiccion'] if m is
-                        mapping and 'jurisdiccion' in m else '') %}
-                        {% set jur_mun = jur_raw | string | replace('0', '') if jur_raw | string | length > 1 and
-                        jur_raw | string | startswith('0') else jur_raw | string %}
+                        {% set nombre_mun = m.nombre if m.nombre is defined else (m['nombre'] if m is mapping and 'nombre' in m else m) %}
+                        {% set jur_raw = m.jurisdiccion if m.jurisdiccion is defined else (m['jurisdiccion'] if m is mapping and 'jurisdiccion' in m else '') %}
+                        {% set jur_mun = jur_raw | string | replace('0', '') if jur_raw | string | length > 1 and jur_raw | string | startswith('0') else jur_raw | string %}
 
                         <label class="popover-item d-block text-white-50 small mb-1 cursor-pointer"
                             data-jurisdiccion="{{ jur_mun }}">
@@ -602,11 +579,11 @@
                 </div>
 
                 <!-- MESES -->
-                <div class="filter-block mb-2">
+                <div class="filter-block mb-2" id="bloqueMeses"
+                    {% if meses_disponibles_anio_actual is defined %}data-meses-disponibles="{{ meses_disponibles_anio_actual | join(',') }}"{% endif %}>
                     <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Meses</label>
                     <div class="checklist grid-3 d-grid gap-1" style="grid-template-columns: repeat(3, 1fr);">
-                        {% set meses_dict = {1:'Ene', 2:'Feb', 3:'Mar', 4:'Abr', 5:'May', 6:'Jun', 7:'Jul', 8:'Ago',
-                        9:'Sep', 10:'Oct', 11:'Nov', 12:'Dic'} %}
+                        {% set meses_dict = {1:'Ene', 2:'Feb', 3:'Mar', 4:'Abr', 5:'May', 6:'Jun', 7:'Jul', 8:'Ago', 9:'Sep', 10:'Oct', 11:'Nov', 12:'Dic'} %}
                         {% for num, nombre in meses_dict.items() %}
                         <label class="check-item text-white-50 cursor-pointer" style="font-size: 0.72rem;">
                             <input type="checkbox" class="sis-filtro-mes" value="{{ num }}"> {{ nombre }}
@@ -670,8 +647,7 @@
                 <div class="filter-block mb-2">
                     <label class="filter-label d-block text-white-50 mb-1" style="font-size: 0.72rem;">Meses</label>
                     <div class="checklist grid-3 d-grid gap-1" style="grid-template-columns: repeat(3, 1fr);">
-                        {% set meses_dict_seg = meses if meses is defined and meses else {1:'Ene', 2:'Feb', 3:'Mar',
-                        4:'Abr', 5:'May', 6:'Jun', 7:'Jul', 8:'Ago', 9:'Sep', 10:'Oct', 11:'Nov', 12:'Dic'} %}
+                        {% set meses_dict_seg = meses if meses is defined and meses else {1:'Ene', 2:'Feb', 3:'Mar', 4:'Abr', 5:'May', 6:'Jun', 7:'Jul', 8:'Ago', 9:'Sep', 10:'Oct', 11:'Nov', 12:'Dic'} %}
                         {% for id, nombre in meses_dict_seg.items() %}
                         <label class="check-item text-white-50 cursor-pointer" style="font-size: 0.72rem;">
                             <input type="checkbox" class="sis-filtro-mes" value="{{ id }}"> {{ nombre[:3] }}
@@ -693,8 +669,6 @@
                     style="font-size: 0.78rem;">Aplicar filtros</button>
             </div>
             {% endif %}
-
-
 
             {# FILTROS: INDICADORES #}
             {% if ruta.startswith('/indicadores') %}
@@ -725,10 +699,9 @@
                         id="btnUnidades" style="font-size: 0.75rem;">🔍 Seleccionar unidades</button>
                 </div>
 
-                <!-- 🟢 CONTENEDOR DEL POPOVER RECUPERADO -->
+                <!-- POPOVER: UNIDADES -->
                 <div class="popover-unidades" id="popoverUnidades" style="display: none;">
-                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar
-                        unidad</label>
+                    <label class="filter-label d-block text-white mb-1" style="font-size: 0.72rem;">Buscar unidad</label>
                     <input type="text" id="buscarUnidad" class="input-text form-control form-control-sm mb-2"
                         placeholder="Escribe para filtrar...">
 
@@ -766,12 +739,10 @@
             </div>
             {% endif %}
 
-
             {# FILTROS: ANÁLISIS DINÁMICO (GRÁFICA) #}
             {% if ruta.startswith('/grafica') %}
             <div class="menu-filtros mt-2 pt-2 border-top border-secondary border-opacity-25">
-                <span class="menu-section fw-bold text-info d-block mb-2" style="font-size: 0.75rem;">📈 Configurar
-                    Gráfica</span>
+                <span class="menu-section fw-bold text-info d-block mb-2" style="font-size: 0.75rem;">📈 Configurar Gráfica</span>
 
                 <!-- BUSCADOR GLOBAL -->
                 <div class="search-container mb-2">
@@ -785,8 +756,7 @@
                         <div class="setting-controls d-flex gap-1 flex-wrap w-100">
                             {% for anio in anios_disponibles %}
                             <label class="chip-check badge bg-dark border border-secondary p-1 cursor-pointer">
-                                <input type="checkbox" class="anio-check" value="{{ anio }}" {% if loop.first
-                                    %}checked{% endif %}>
+                                <input type="checkbox" class="anio-check" value="{{ anio }}" {% if loop.first %}checked{% endif %}>
                                 <span>{{ anio }}</span>
                             </label>
                             {% endfor %}
@@ -813,11 +783,9 @@
                     </div>
 
                     <div class="filter-block-acordeon">
-
                         <!-- HOSPITALES GENERALES (HG) -->
                         <details class="sub-acordeon mb-1">
-                            <summary
-                                class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
+                            <summary class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
                                 style="font-size:0.72rem;">
                                 <span><i class="bi bi-hospital me-1"></i> Hospitales Generales (HG)</span>
                             </summary>
@@ -835,10 +803,8 @@
                                     class="popover-list-inline custom-scroll unidad-container overflow-y-auto"
                                     data-tipo="HG" style="max-height: 120px;">
                                     {% for u in unidades_generales | default([]) %}
-                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u
-                                    else u) %}
-                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and
-                                    'nombre' in u else u) %}
+                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u else u) %}
+                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and 'nombre' in u else u) %}
                                     <div class="item-unidad-drag searchable-item p-1 mb-1 rounded text-white-50 d-flex align-items-center gap-1 w-100"
                                         draggable="true"
                                         style="cursor:grab; font-size:0.7rem; background-color: rgba(255,255,255,0.05);"
@@ -853,8 +819,7 @@
 
                         <!-- HOSPITALES COMUNITARIOS (HC) -->
                         <details class="sub-acordeon mb-1">
-                            <summary
-                                class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
+                            <summary class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
                                 style="font-size:0.72rem;">
                                 <span><i class="bi bi-building me-1"></i> Hospitales Comunitarios (HC)</span>
                             </summary>
@@ -872,10 +837,8 @@
                                     class="popover-list-inline custom-scroll unidad-container overflow-y-auto"
                                     data-tipo="HC" style="max-height: 120px;">
                                     {% for u in unidades_comunitarios | default([]) %}
-                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u
-                                    else u) %}
-                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and
-                                    'nombre' in u else u) %}
+                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u else u) %}
+                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and 'nombre' in u else u) %}
                                     <div class="item-unidad-drag searchable-item p-1 mb-1 rounded text-white-50 d-flex align-items-center gap-1 w-100"
                                         draggable="true"
                                         style="cursor:grab; font-size:0.7rem; background-color: rgba(255,255,255,0.05);"
@@ -890,8 +853,7 @@
 
                         <!-- ESPECIALIDAD (HE) -->
                         <details class="sub-acordeon mb-1">
-                            <summary
-                                class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
+                            <summary class="d-flex justify-content-between align-items-center text-white-50 py-1 cursor-pointer"
                                 style="font-size:0.72rem;">
                                 <span><i class="bi bi-heart-pulse me-1"></i> Especialidad (HE)</span>
                             </summary>
@@ -909,10 +871,8 @@
                                     class="popover-list-inline custom-scroll unidad-container overflow-y-auto"
                                     data-tipo="HE" style="max-height: 120px;">
                                     {% for u in unidades_especialidad | default([]) %}
-                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u
-                                    else u) %}
-                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and
-                                    'nombre' in u else u) %}
+                                    {% set u_id = u.id if u.id is defined else (u['id'] if u is mapping and 'id' in u else u) %}
+                                    {% set u_nom = u.nombre if u.nombre is defined else (u['nombre'] if u is mapping and 'nombre' in u else u) %}
                                     <div class="item-unidad-drag searchable-item p-1 mb-1 rounded text-white-50 d-flex align-items-center gap-1 w-100"
                                         draggable="true"
                                         style="cursor:grab; font-size:0.7rem; background-color: rgba(255,255,255,0.05);"
@@ -924,11 +884,8 @@
                                 </div>
                             </div>
                         </details>
-
                     </div>
                 </details>
-
-
 
                 <!-- ACORDEÓN: DESEMPEÑO -->
                 <details class="acordeon-indicadores mb-2 border border-secondary border-opacity-25 rounded p-1">
@@ -938,95 +895,46 @@
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i
-                                    class="bi bi-pie-chart-fill me-1"></i> % Ocupación</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion" data-sub="kpis" style="font-size:0.7rem;">General</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion_med_interna" data-sub="kpis" style="font-size:0.7rem;">
-                                Medicina Interna</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion_cirugia" data-sub="kpis" style="font-size:0.7rem;">
-                                Cirugía</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion_pediatria" data-sub="kpis" style="font-size:0.7rem;">
-                                Pediatría</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion_gineco" data-sub="kpis" style="font-size:0.7rem;">
-                                Ginecobstetricia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_ocupacion_otros" data-sub="kpis" style="font-size:0.7rem;">Otros
-                            </div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i class="bi bi-pie-chart-fill me-1"></i> % Ocupación</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion" data-sub="kpis" style="font-size:0.7rem;">General</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion_med_interna" data-sub="kpis" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion_cirugia" data-sub="kpis" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion_pediatria" data-sub="kpis" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion_gineco" data-sub="kpis" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_ocupacion_otros" data-sub="kpis" style="font-size:0.7rem;">Otros</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i
-                                    class="bi bi-moon-stars-fill me-1"></i> Promedio Estancia</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_dias_estancia" data-sub="kpis" style="font-size:0.7rem;">General</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_estancia_med_int" data-sub="kpis" style="font-size:0.7rem;">Medicina
-                                Interna</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_estancia_cirugia" data-sub="kpis" style="font-size:0.7rem;">Cirugía</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_estancia_pediatria" data-sub="kpis" style="font-size:0.7rem;">Pediatría
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_estancia_gineco" data-sub="kpis" style="font-size:0.7rem;">
-                                Ginecobstetricia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_estancia_otros" data-sub="kpis" style="font-size:0.7rem;">Otros</div>
-                        </details>
-
-
-                        <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i
-                                    class="bi bi-calendar-week me-1"></i> Productividad diaria</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="consultas_por_dia" data-sub="kpis" style="font-size:0.7rem;">Consultas por día
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="especialidad_por_dia" data-sub="kpis" style="font-size:0.7rem;">Especialidades
-                                por día</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="urgencias_por_dia" data-sub="kpis" style="font-size:0.7rem;">Urgencias por día
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="nacimientos_por_dia" data-sub="kpis" style="font-size:0.7rem;">Nacimientos por
-                                día</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="prom_inter_diarias_qx" data-sub="kpis" style="font-size:0.7rem;">
-                                Intervenciones diarias Qx</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i class="bi bi-moon-stars-fill me-1"></i> Promedio Estancia</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_dias_estancia" data-sub="kpis" style="font-size:0.7rem;">General</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_estancia_med_int" data-sub="kpis" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_estancia_cirugia" data-sub="kpis" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_estancia_pediatria" data-sub="kpis" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_estancia_gineco" data-sub="kpis" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_estancia_otros" data-sub="kpis" style="font-size:0.7rem;">Otros</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i
-                                    class="bi bi-bar-chart-line-fill me-1"></i> Indicadores Hospitalarios</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_calificada" data-sub="kpis" style="font-size:0.7rem;">% Urgencia
-                                Calificada</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_cesareas" data-sub="kpis" style="font-size:0.7rem;">% Cesáreas
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="porcentaje_apeo" data-sub="kpis" style="font-size:0.7rem;">% Apeo</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="indice_rotacion" data-sub="kpis" style="font-size:0.7rem;">Índice de Rotación
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="interv_sustitucion" data-sub="kpis" style="font-size:0.7rem;">Intervalo de
-                                Sustitución</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="mortalidad_cruda" data-sub="kpis" style="font-size:0.7rem;">Mortalidad Cruda
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="mortalidad_ajustada" data-sub="kpis" style="font-size:0.7rem;">Mortalidad
-                                Ajustada</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i class="bi bi-calendar-week me-1"></i> Productividad diaria</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="consultas_por_dia" data-sub="kpis" style="font-size:0.7rem;">Consultas por día</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="especialidad_por_dia" data-sub="kpis" style="font-size:0.7rem;">Especialidades por día</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="urgencias_por_dia" data-sub="kpis" style="font-size:0.7rem;">Urgencias por día</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="nacimientos_por_dia" data-sub="kpis" style="font-size:0.7rem;">Nacimientos por día</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="prom_inter_diarias_qx" data-sub="kpis" style="font-size:0.7rem;">Intervenciones diarias Qx</div>
+                        </details>
+
+                        <details class="sub-acordeon">
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;"><i class="bi bi-bar-chart-line-fill me-1"></i> Indicadores Hospitalarios</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_calificada" data-sub="kpis" style="font-size:0.7rem;">% Urgencia Calificada</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_cesareas" data-sub="kpis" style="font-size:0.7rem;">% Cesáreas</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="porcentaje_apeo" data-sub="kpis" style="font-size:0.7rem;">% Apeo</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="indice_rotacion" data-sub="kpis" style="font-size:0.7rem;">Índice de Rotación</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="interv_sustitucion" data-sub="kpis" style="font-size:0.7rem;">Intervalo de Sustitución</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="mortalidad_cruda" data-sub="kpis" style="font-size:0.7rem;">Mortalidad Cruda</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="mortalidad_ajustada" data-sub="kpis" style="font-size:0.7rem;">Mortalidad Ajustada</div>
                         </details>
                     </div>
                 </details>
-
 
                 <!-- ACORDEÓN: EGRESOS -->
                 <details class="acordeon-indicadores mb-2 border border-secondary border-opacity-25 rounded p-1">
@@ -1035,52 +943,29 @@
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🏥 Egresos
-                                Hospitalarios</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="total_egresos" data-sub="egresos" style="font-size:0.7rem;">Total de Egresos
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_med_interna" data-sub="egresos" style="font-size:0.7rem;">Medicina
-                                Interna</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_cirugia" data-sub="egresos" style="font-size:0.7rem;">Cirugía General
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_pediatria" data-sub="egresos" style="font-size:0.7rem;">Pediatría</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_gineco" data-sub="egresos" style="font-size:0.7rem;">Ginecobstetricia
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_otros" data-sub="egresos" style="font-size:0.7rem;">Otros</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🏥 Egresos Hospitalarios</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="total_egresos" data-sub="egresos" style="font-size:0.7rem;">Total de Egresos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_med_interna" data-sub="egresos" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_cirugia" data-sub="egresos" style="font-size:0.7rem;">Cirugía General</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_pediatria" data-sub="egresos" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_gineco" data-sub="egresos" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_otros" data-sub="egresos" style="font-size:0.7rem;">Otros</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">⚰️ Defunciones
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="egre_defunciones" data-sub="egresos" style="font-size:0.7rem;">Defunciones
-                            </div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">⚰️ Defunciones</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="egre_defunciones" data-sub="egresos" style="font-size:0.7rem;">Defunciones</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">👶 Nacimientos
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="total_nacimientos" data-sub="egresos" style="font-size:0.7rem;">Total de
-                                Nacimientos</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="nac_eutocico" data-sub="egresos" style="font-size:0.7rem;">Partos Eutócicos
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="nac_distocico" data-sub="egresos" style="font-size:0.7rem;">Partos Distócicos
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="nac_cesarea" data-sub="egresos" style="font-size:0.7rem;">Cesáreas</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">👶 Nacimientos</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="total_nacimientos" data-sub="egresos" style="font-size:0.7rem;">Total de Nacimientos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="nac_eutocico" data-sub="egresos" style="font-size:0.7rem;">Partos Eutócicos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="nac_distocico" data-sub="egresos" style="font-size:0.7rem;">Partos Distócicos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="nac_cesarea" data-sub="egresos" style="font-size:0.7rem;">Cesáreas</div>
                         </details>
                     </div>
                 </details>
-
 
                 <!-- ACORDEÓN: PROCEDIMIENTOS -->
                 <details class="acordeon-indicadores mb-2 border border-secondary border-opacity-25 rounded p-1">
@@ -1089,55 +974,28 @@
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">📊 Totales
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="total_proced" data-sub="procedimientos" style="font-size:0.7rem;">Total
-                                Procedimientos</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="total_proced_dentro" data-sub="procedimientos" style="font-size:0.7rem;">
-                                Dentro Quirófano</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="total_proced_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Fuera
-                                Quirófano</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">📊 Totales</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="total_proced" data-sub="procedimientos" style="font-size:0.7rem;">Total Procedimientos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="total_proced_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Dentro Quirófano</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="total_proced_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Fuera Quirófano</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🟢 Dentro Quirófano
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="med_int_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Medicina
-                                Interna</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="cirugia_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Cirugía
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="gineco_dentro" data-sub="procedimientos" style="font-size:0.7rem;">
-                                Ginecobstetricia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="pediatria_dentro" data-sub="procedimientos" style="font-size:0.7rem;">
-                                Pediatría</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="otros_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Otros</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🟢 Dentro Quirófano</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="med_int_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="cirugia_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="gineco_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="pediatria_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="otros_dentro" data-sub="procedimientos" style="font-size:0.7rem;">Otros</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🔵 Fuera Quirófano
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="med_int_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Medicina
-                                Interna</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="cirugia_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Cirugía
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="gineco_fuera" data-sub="procedimientos" style="font-size:0.7rem;">
-                                Ginecobstetricia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="pediatria_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Pediatría
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="otros_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Otros</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🔵 Fuera Quirófano</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="med_int_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="cirugia_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="gineco_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="pediatria_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="otros_fuera" data-sub="procedimientos" style="font-size:0.7rem;">Otros</div>
                         </details>
                     </div>
                 </details>
@@ -1149,34 +1007,18 @@
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">📋 Atenciones
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="urgencias" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-hospital me-1"></i> Total Urgencias</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="calificada" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-check-circle me-1"></i> Calificadas</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="no_calificada" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-x-circle me-1"></i> No Calificadas</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">📋 Atenciones</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="urgencias" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-hospital me-1"></i> Total Urgencias</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="calificada" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-check-circle me-1"></i> Calificadas</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="no_calificada" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-x-circle me-1"></i> No Calificadas</div>
                         </details>
 
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🩺 Clasificación
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="medica" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-person-heart me-1"></i> Médicas</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="accidentes" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-cone-striped me-1"></i> Accidentes / Violencia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="pediatrica" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-balloon-heart me-1"></i> Pediátricas</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="ginecobstetricia" data-sub="urgencias" style="font-size:0.7rem;"><i
-                                    class="bi bi-gender-female me-1"></i> Ginecobstetricia</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🩺 Clasificación</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="medica" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-person-heart me-1"></i> Médicas</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="accidentes" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-cone-striped me-1"></i> Accidentes / Violencia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="pediatrica" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-balloon-heart me-1"></i> Pediátricas</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="ginecobstetricia" data-sub="urgencias" style="font-size:0.7rem;"><i class="bi bi-gender-female me-1"></i> Ginecobstetricia</div>
                         </details>
                     </div>
                 </details>
@@ -1188,55 +1030,32 @@
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
                         <details class="sub-acordeon">
-                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🏥 Consultas y
-                                Atención</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="consultas" data-sub="sis" style="font-size:0.7rem;">Consultas</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="especialidad" data-sub="sis" style="font-size:0.7rem;">Especialidades</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="mental" data-sub="sis" style="font-size:0.7rem;">Salud Mental</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="bucal" data-sub="sis" style="font-size:0.7rem;">Salud Bucal</div>
+                            <summary class="text-white-50 cursor-pointer" style="font-size:0.72rem;">🏥 Consultas y Atención</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="consultas" data-sub="sis" style="font-size:0.7rem;">Consultas</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="especialidad" data-sub="sis" style="font-size:0.7rem;">Especialidades</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="mental" data-sub="sis" style="font-size:0.7rem;">Salud Mental</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="bucal" data-sub="sis" style="font-size:0.7rem;">Salud Bucal</div>
                         </details>
 
-                        <!-- APOYO DIAGNÓSTICO -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;"><i
-                                    class="bi bi-vial me-1"></i> 🧪 Servicios Diagnósticos</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="laboratorio" data-sub="sis" style="font-size:0.7rem;">Laboratorio</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="rayosx" data-sub="sis" style="font-size:0.7rem;">Rayos X</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="ultrasonido" data-sub="sis" style="font-size:0.7rem;">Ultrasonido</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="electro" data-sub="sis" style="font-size:0.7rem;">Electrocardiograma</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="encefa" data-sub="sis" style="font-size:0.7rem;">Encefalograma</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="tac" data-sub="sis" style="font-size:0.7rem;">Tomografía (TAC)</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="rnm" data-sub="sis" style="font-size:0.7rem;">Resonancia Magnética</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="anatomia" data-sub="sis" style="font-size:0.7rem;">Anatomía Patológica</div>
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;"><i class="bi bi-vial me-1"></i> 🧪 Servicios Diagnósticos</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="laboratorio" data-sub="sis" style="font-size:0.7rem;">Laboratorio</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="rayosx" data-sub="sis" style="font-size:0.7rem;">Rayos X</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="ultrasonido" data-sub="sis" style="font-size:0.7rem;">Ultrasonido</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="electro" data-sub="sis" style="font-size:0.7rem;">Electrocardiograma</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="encefa" data-sub="sis" style="font-size:0.7rem;">Encefalograma</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="tac" data-sub="sis" style="font-size:0.7rem;">Tomografía (TAC)</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="rnm" data-sub="sis" style="font-size:0.7rem;">Resonancia Magnética</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="anatomia" data-sub="sis" style="font-size:0.7rem;">Anatomía Patológica</div>
                         </details>
 
-                        <!-- DÍAS PACIENTE -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;"><i
-                                    class="bi bi-moon-stars me-1"></i> 🛏️ Días Paciente</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="dias_p_med_int" data-sub="sis" style="font-size:0.7rem;">Medicina Interna
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="dias_p_cirugia" data-sub="sis" style="font-size:0.7rem;">Cirugía</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="dias_p_pediatria" data-sub="sis" style="font-size:0.7rem;">Pediatría</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="dias_p_gineco" data-sub="sis" style="font-size:0.7rem;">Ginecobstetricia</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="dias_p_otros" data-sub="sis" style="font-size:0.7rem;">Otros</div>
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;"><i class="bi bi-moon-stars me-1"></i> 🛏️ Días Paciente</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="dias_p_med_int" data-sub="sis" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="dias_p_cirugia" data-sub="sis" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="dias_p_pediatria" data-sub="sis" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="dias_p_gineco" data-sub="sis" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="dias_p_otros" data-sub="sis" style="font-size:0.7rem;">Otros</div>
                         </details>
                     </div>
                 </details>
@@ -1247,106 +1066,63 @@
                         <i class="bi bi-chevron-right me-1"></i> 🔄 SINERHIAS
                     </summary>
                     <div class="checklist p-1 d-flex flex-column gap-1">
-                        <!-- QUIRÓFANOS -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🏥 Quirófanos
-                            </summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="quirofanos" data-sub="sinerhias" style="font-size:0.7rem;">Quirófanos
-                                Habilitados</div>
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🏥 Quirófanos</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="quirofanos" data-sub="sinerhias" style="font-size:0.7rem;">Quirófanos Habilitados</div>
                         </details>
 
-                        <!-- CAMAS CENSABLES -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🛏️ Camas
-                                Censables</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_total" data-sub="sinerhias" style="font-size:0.7rem;">Total Camas
-                                Censables</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_med_int" data-sub="sinerhias" style="font-size:0.7rem;">Medicina Interna
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_cirugia" data-sub="sinerhias" style="font-size:0.7rem;">Cirugía</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_pediatria" data-sub="sinerhias" style="font-size:0.7rem;">Pediatría
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_gineco" data-sub="sinerhias" style="font-size:0.7rem;">Ginecobstetricia
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="camas_otros" data-sub="sinerhias" style="font-size:0.7rem;">Otros</div>
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🛏️ Camas Censables</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_total" data-sub="sinerhias" style="font-size:0.7rem;">Total Camas Censables</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_med_int" data-sub="sinerhias" style="font-size:0.7rem;">Medicina Interna</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_cirugia" data-sub="sinerhias" style="font-size:0.7rem;">Cirugía</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_pediatria" data-sub="sinerhias" style="font-size:0.7rem;">Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_gineco" data-sub="sinerhias" style="font-size:0.7rem;">Ginecobstetricia</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="camas_otros" data-sub="sinerhias" style="font-size:0.7rem;">Otros</div>
                         </details>
 
-                        <!-- CAMAS NO CENSABLES -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🛌 Camas No
-                                Censables</summary>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_urgencias" data-sub="camas_no_censables" style="font-size:0.7rem;">
-                                Urgencias</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_observacion" data-sub="camas_no_censables" style="font-size:0.7rem;">
-                                Observación</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_cuid_int" data-sub="camas_no_censables" style="font-size:0.7rem;">Cuidados
-                                Intermedios</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_cirug_amb" data-sub="camas_no_censables" style="font-size:0.7rem;">Cirugía
-                                Ambulatoria</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_quemados" data-sub="camas_no_censables" style="font-size:0.7rem;">Quemados
-                            </div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_lab_parto" data-sub="camas_no_censables" style="font-size:0.7rem;">Labor
-                                de Parto</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_recup_pp" data-sub="camas_no_censables" style="font-size:0.7rem;">
-                                Recuperación Post-Parto</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_recup_pq" data-sub="camas_no_censables" style="font-size:0.7rem;">
-                                Recuperación Post-Quirúrgica</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_uci_adulto" data-sub="camas_no_censables" style="font-size:0.7rem;">UCI
-                                Adultos</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_uci_ped" data-sub="camas_no_censables" style="font-size:0.7rem;">UCI
-                                Pediatría</div>
-                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
-                                data-ind="hab_otras_areas" data-sub="camas_no_censables" style="font-size:0.7rem;">Otras
-                                Áreas</div>
-
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">🛌 Camas No Censables</summary>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_urgencias" data-sub="camas_no_censables" style="font-size:0.7rem;">Urgencias</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_observacion" data-sub="camas_no_censables" style="font-size:0.7rem;">Observación</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_cuid_int" data-sub="camas_no_censables" style="font-size:0.7rem;">Cuidados Intermedios</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_cirug_amb" data-sub="camas_no_censables" style="font-size:0.7rem;">Cirugía Ambulatoria</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_quemados" data-sub="camas_no_censables" style="font-size:0.7rem;">Quemados</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_lab_parto" data-sub="camas_no_censables" style="font-size:0.7rem;">Labor de Parto</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_recup_pp" data-sub="camas_no_censables" style="font-size:0.7rem;">Recuperación Post-Parto</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_recup_pq" data-sub="camas_no_censables" style="font-size:0.7rem;">Recuperación Post-Quirúrgica</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_uci_adulto" data-sub="camas_no_censables" style="font-size:0.7rem;">UCI Adultos</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_uci_ped" data-sub="camas_no_censables" style="font-size:0.7rem;">UCI Pediatría</div>
+                            <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true" data-ind="hab_otras_areas" data-sub="camas_no_censables" style="font-size:0.7rem;">Otras Áreas</div>
                         </details>
 
                         <!-- EQUIPO MÉDICO -->
                         <details class="sub-acordeon mb-1">
-                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">⚙️ Equipo
-                                Médico</summary>
+                            <summary class="text-white-50 cursor-pointer py-1" style="font-size:0.72rem;">⚙️ Equipo Médico</summary>
 
                             <!-- Imagenología -->
                             <details class="sub-acordeon ps-2 my-1">
-                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">🩻 Imagenología
-                                </summary>
+                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">🩻 Imagenología</summary>
                                 {% set imagen = [
-                                ('arco_c_analogo','Arco en C Analógico'),
-                                ('arco_c_digital','Arco en C Digital'),
-                                ('ultrasonido_diag','Ultrasonido Diagnóstico'),
-                                ('ultrasonido_terap','Ultrasonido Terapéutico'),
-                                ('unidad_rx_analogo','RX Analógico'),
-                                ('unidad_rx_dental','RX Dental'),
-                                ('unidad_rx_digital','RX Digital'),
-                                ('unidad_rx_port_ana','RX Portátil Analógico'),
-                                ('unidad_rx_port_dig','RX Portátil Digital'),
-                                ('fluoroscopio_dig','Fluoroscopio Digital'),
-                                ('fluoroscopio_dig_analog','Fluoroscopio Digital Analógico'),
-                                ('mastografo_digital','Mastógrafo Digital'),
-                                ('mastografo_estereo','Mastógrafo Estéreo'),
-                                ('mastografo_estereo_tomosin','Mastógrafo Tomosíntesis'),
-                                ('resonancia_mag','Resonancia Magnética'),
-                                ('tomografo_16','Tomógrafo 16'),
-                                ('tomografo_32','Tomógrafo 32'),
-                                ('tomografo_64','Tomógrafo 64'),
-                                ('tomografo_128','Tomógrafo 128')
+                                    ('arco_c_analogo','Arco en C Analógico'),
+                                    ('arco_c_digital','Arco en C Digital'),
+                                    ('ultrasonido_diag','Ultrasonido Diagnóstico'),
+                                    ('ultrasonido_terap','Ultrasonido Terapéutico'),
+                                    ('unidad_rx_analogo','RX Analógico'),
+                                    ('unidad_rx_dental','RX Dental'),
+                                    ('unidad_rx_digital','RX Digital'),
+                                    ('unidad_rx_port_ana','RX Portátil Analógico'),
+                                    ('unidad_rx_port_dig','RX Portátil Digital'),
+                                    ('fluoroscopio_dig','Fluoroscopio Digital'),
+                                    ('fluoroscopio_dig_analog','Fluoroscopio Digital Analógico'),
+                                    ('mastografo_digital','Mastógrafo Digital'),
+                                    ('mastografo_estereo','Mastógrafo Estéreo'),
+                                    ('mastografo_estereo_tomosin','Mastógrafo Tomosíntesis'),
+                                    ('resonancia_mag','Resonancia Magnética'),
+                                    ('tomografo_16','Tomógrafo 16'),
+                                    ('tomografo_32','Tomógrafo 32'),
+                                    ('tomografo_64','Tomógrafo 64'),
+                                    ('tomografo_128','Tomógrafo 128')
                                 ] %}
                                 {% for id_sql, etiqueta in imagen %}
                                 <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
@@ -1358,20 +1134,19 @@
 
                             <!-- Monitoreo -->
                             <details class="sub-acordeon ps-2 my-1">
-                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">❤️ Monitoreo
-                                </summary>
+                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">❤️ Monitoreo</summary>
                                 {% set monitoreo = [
-                                ('cardiotocografo','Cardiotocógrafo'),
-                                ('ecocardiografo','Ecocardiógrafo'),
-                                ('electrocardiografo','Electrocardiógrafo'),
-                                ('monitor_radiacion','Monitor Radiación'),
-                                ('monitor_signos_vit_avanz','Monitor Signos Vitales Avanzado'),
-                                ('monitor_signos_neo','Monitor Neonatal'),
-                                ('monitor_signos_bas','Monitor Básico'),
-                                ('monitor_traslado','Monitor Traslado'),
-                                ('monitor_signos_int','Monitor Intermedio'),
-                                ('monitor_signos_vit_neona','Monitor Neonatal Intensivo'),
-                                ('monitor_anestesia','Monitor Anestesia')
+                                    ('cardiotocografo','Cardiotocógrafo'),
+                                    ('ecocardiografo','Ecocardiógrafo'),
+                                    ('electrocardiografo','Electrocardiógrafo'),
+                                    ('monitor_radiacion','Monitor Radiación'),
+                                    ('monitor_signos_vit_avanz','Monitor Signos Vitales Avanzado'),
+                                    ('monitor_signos_neo','Monitor Neonatal'),
+                                    ('monitor_signos_bas','Monitor Básico'),
+                                    ('monitor_traslado','Monitor Traslado'),
+                                    ('monitor_signos_int','Monitor Intermedio'),
+                                    ('monitor_signos_vit_neona','Monitor Neonatal Intensivo'),
+                                    ('monitor_anestesia','Monitor Anestesia')
                                 ] %}
                                 {% for id_sql, etiqueta in monitoreo %}
                                 <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
@@ -1383,21 +1158,20 @@
 
                             <!-- Quirófano y Soporte -->
                             <details class="sub-acordeon ps-2 my-1">
-                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">🏥 Quirófano y
-                                    Soporte</summary>
+                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">🏥 Quirófano y Soporte</summary>
                                 {% set soporte = [
-                                ('camilla_radiotransp','Camilla Radiotransparente'),
-                                ('carro_rojo_reanim','Carro Rojo'),
-                                ('defibrilador_monit','Desfibrilador'),
-                                ('lampara_quirurgica_doble','Lámpara Doble'),
-                                ('lampara_quir_port','Lámpara Portátil'),
-                                ('lampara_quir_senc','Lámpara Sencilla'),
-                                ('mesa_quir_obs','Mesa Obstétrica'),
-                                ('mesa_quir_gral','Mesa Quirúrgica'),
-                                ('microscopio_rutina','Microscopio Rutina'),
-                                ('microscopio_cirugia','Microscopio Cirugía'),
-                                ('unidad_anestesia_bas','Unidad Anestesia'),
-                                ('sierra_yesos','Sierra para Yesos')
+                                    ('camilla_radiotransp','Camilla Radiotransparente'),
+                                    ('carro_rojo_reanim','Carro Rojo'),
+                                    ('defibrilador_monit','Desfibrilador'),
+                                    ('lampara_quirurgica_doble','Lámpara Doble'),
+                                    ('lampara_quir_port','Lámpara Portátil'),
+                                    ('lampara_quir_senc','Lámpara Sencilla'),
+                                    ('mesa_quir_obs','Mesa Obstétrica'),
+                                    ('mesa_quir_gral','Mesa Quirúrgica'),
+                                    ('microscopio_rutina','Microscopio Rutina'),
+                                    ('microscopio_cirugia','Microscopio Cirugía'),
+                                    ('unidad_anestesia_bas','Unidad Anestesia'),
+                                    ('sierra_yesos','Sierra para Yesos')
                                 ] %}
                                 {% for id_sql, etiqueta in soporte %}
                                 <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
@@ -1409,21 +1183,20 @@
 
                             <!-- Mobiliario y Neonatal -->
                             <details class="sub-acordeon ps-2 my-1">
-                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">👶 Mobiliario y
-                                    Neonatal</summary>
+                                <summary class="text-white-50 cursor-pointer" style="font-size:0.7rem;">👶 Mobiliario y Neonatal</summary>
                                 {% set mobiliario = [
-                                ('bascula_estadimetro','Báscula Estadímetro'),
-                                ('bascula_bebe','Báscula Bebé'),
-                                ('cuna_calor_rad','Cuna Calor Radiante'),
-                                ('cuna_calor_rad_foto','Cuna Calor + Fototerapia'),
-                                ('incubadora_fototer','Incubadora Fototerapia'),
-                                ('incubadora_trasl','Incubadora Traslado'),
-                                ('incubadora_cuidados','Incubadora Cuidados Intensivos'),
-                                ('mesa_exploracion','Mesa Exploración'),
-                                ('negatoscopio','Negatoscopio'),
-                                ('refrige_lab','Refrigerador Laboratorio'),
-                                ('unidad_dental','Unidad Dental'),
-                                ('estuche_diag','Estuche Diagnóstico')
+                                    ('bascula_estadimetro','Báscula Estadímetro'),
+                                    ('bascula_bebe','Báscula Bebé'),
+                                    ('cuna_calor_rad','Cuna Calor Radiante'),
+                                    ('cuna_calor_rad_foto','Cuna Calor + Fototerapia'),
+                                    ('incubadora_fototer','Incubadora Fototerapia'),
+                                    ('incubadora_trasl','Incubadora Traslado'),
+                                    ('incubadora_cuidados','Incubadora Cuidados Intensivos'),
+                                    ('mesa_exploracion','Mesa Exploración'),
+                                    ('negatoscopio','Negatoscopio'),
+                                    ('refrige_lab','Refrigerador Laboratorio'),
+                                    ('unidad_dental','Unidad Dental'),
+                                    ('estuche_diag','Estuche Diagnóstico')
                                 ] %}
                                 {% for id_sql, etiqueta in mobiliario %}
                                 <div class="indicador-item cursor-pointer p-1 rounded text-white-50" draggable="true"
@@ -1437,8 +1210,7 @@
                 </details>
 
                 <!-- CONFIGURACIÓN RÁPIDA DE LA GRÁFICA -->
-                <div
-                    class="quick-settings mt-2 pt-2 border-top border-secondary border-opacity-25 d-flex flex-column gap-2">
+                <div class="quick-settings mt-2 pt-2 border-top border-secondary border-opacity-25 d-flex flex-column gap-2">
                     <div class="setting-row d-flex align-items-center justify-content-between">
                         <span class="setting-label text-white-50" style="font-size: 0.72rem;">Detalle:</span>
                         <select class="form-select form-select-sm py-0 ps-2 pe-4" id="modoVista"
@@ -1486,8 +1258,6 @@
         </a>
     </div>
     {% endif %}
-
-
 </div> <!-- FIN SIDEBAR -->
 
 
