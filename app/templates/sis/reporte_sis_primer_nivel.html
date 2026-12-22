@@ -245,7 +245,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
-
 <script>
     if (typeof ChartDataLabels !== 'undefined') {
         Chart.register(ChartDataLabels);
@@ -253,7 +252,7 @@
 
     /* =====================================================
        1. INYECCIÓN DE DATOS Y ESTADO GLOBAL
-    ===================================================== */
+       ===================================================== */
     const controlAnual = JSON.parse('{{ (control_anual | default([])) | tojson | safe }}');
     const sisResultadosIniciales = JSON.parse('{{ (resultados | default([])) | tojson | safe }}');
     const DICCIONARIO_VARIABLES = JSON.parse('{{ (catalogo_variables | default({})) | tojson | safe }}');
@@ -268,7 +267,7 @@
 
     let datosActuales = [];
     let datosFiltradosSis = [...sisResultadosIniciales];
-    let paginaActual = 1;
+    window.paginaActual = 1;
     let anioActivo = null;
     let mostrarValoresMensual = false;
     let datosGraficaTemporal = [];
@@ -354,7 +353,7 @@
 
     /* =====================================================
        2. RENDERIZADO DEL ÁRBOL TIPO TREEVIEW
-    ===================================================== */
+       ===================================================== */
     function renderSubvariables() {
         const modulo = document.getElementById("filtroSisDetalle")?.value || "consultas";
         const contenedor = document.getElementById("contenedorSubvariables");
@@ -491,7 +490,7 @@
 
     /* =====================================================
        3. PROCESAMIENTO, CARGA Y EXPORTACIÓN EXCEL
-    ===================================================== */
+       ===================================================== */
     function agruparDatos(data) {
         if (!data || !Array.isArray(data)) return [];
 
@@ -800,7 +799,7 @@
 
     /* =====================================================
        4. CONSULTA BACKEND, VISTAS Y TABLA RESUMEN
-    ===================================================== */
+       ===================================================== */
     function mostrarCargandoGrafica() {
         document.getElementById("loaderGraficaTemporal")?.classList.remove("d-none");
     }
@@ -885,7 +884,7 @@
     function actualizarVistas() {
         const datosDesglosadosOriginales = clonarSeguro(datosFiltradosSis || []);
         datosActuales = agruparDatos(datosFiltradosSis);
-        paginaActual = 1;
+        window.paginaActual = 1;
 
         renderTabsAnios(datosActuales);
         renderTablaSis();
@@ -1014,7 +1013,7 @@
 
     /* =====================================================
        5. PESTAÑAS, TABLA PRINCIPAL Y GRÁFICAS CHART.JS
-    ===================================================== */
+       ===================================================== */
     function renderTabsAnios(data) {
         const tabs = document.getElementById("tabsAnios");
         if (!tabs) return;
@@ -1051,7 +1050,7 @@
                 e.currentTarget.classList.add("active");
 
                 anioActivo = Number(e.currentTarget.getAttribute("data-anio"));
-                paginaActual = 1;
+                window.paginaActual = 1;
 
                 renderTablaSis();
                 renderGraficaPorUnidad(datosActuales.filter(r => Number(r.anio || r.año) === Number(anioActivo)));
@@ -1068,11 +1067,11 @@
         if (!tbody || !paginacion) return;
 
         const datosFiltrados = datosActuales.filter(r => Number(r.anio) === Number(anioActivo));
-        const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
+        const inicio = (window.paginaActual - 1) * FILAS_POR_PAGINA;
         const paginaDatos = datosFiltrados.slice(inicio, inicio + FILAS_POR_PAGINA);
 
         if (infoPaging) {
-            infoPaging.textContent = `Mostrando ${paginaDatos.length} de ${datosFiltrados.length} registros (Página ${paginaActual})`;
+            infoPaging.textContent = `Mostrando ${paginaDatos.length} de ${datosFiltrados.length} registros (Página ${window.paginaActual})`;
         }
 
         tbody.innerHTML = paginaDatos.map(r => `
@@ -1096,13 +1095,13 @@
         const totalPaginas = Math.ceil(datosFiltrados.length / FILAS_POR_PAGINA);
         let paginasHTML = "";
         for (let i = 1; i <= totalPaginas; i++) {
-            paginasHTML += `<li class="page-item ${i === paginaActual ? "active" : ""}"><button type="button" class="page-link" onclick="cambiarPagina(${i})">${i}</button></li>`;
+            paginasHTML += `<li class="page-item ${i === window.paginaActual ? "active" : ""}"><button type="button" class="page-link" onclick="cambiarPagina(${i})">${i}</button></li>`;
         }
         paginacion.innerHTML = paginasHTML;
     }
 
     window.cambiarPagina = function (p) {
-        paginaActual = p;
+        window.paginaActual = p;
         renderTablaSis();
     };
 
@@ -1131,7 +1130,9 @@
                     data: anios.map(a => porAnio[a]),
                     backgroundColor: anios.map((_, i) => colores[i % colores.length]),
                     borderRadius: 4,
-                    maxBarThickness: cfg.esMovil ? 32 : 56
+                    barPercentage: 0.92,
+                    categoryPercentage: 0.95,
+                    maxBarThickness: cfg.esMovil ? 64 : 120
                 }]
             },
             options: {
@@ -1214,7 +1215,10 @@
         const datasets = Object.keys(configVars).map(v => ({
             label: configVars[v].label,
             data: filasLimitadas.map(r => Number(r[v]) || 0),
-            backgroundColor: configVars[v].color
+            backgroundColor: configVars[v].color,
+            barPercentage: 0.92,
+            categoryPercentage: 0.95,
+            maxBarThickness: cfg.esMovil ? 38 : 54
         }));
 
         graficaUnidad = new Chart(ctx, {
@@ -1382,7 +1386,10 @@
                     datasets = [{
                         label: 'Total por Variable',
                         data: valores,
-                        backgroundColor: labels.map((_, i) => paletaColores[i % paletaColores.length])
+                        backgroundColor: labels.map((_, i) => paletaColores[i % paletaColores.length]),
+                        barPercentage: 0.9,
+                        categoryPercentage: 0.92,
+                        maxBarThickness: 96
                     }];
                 }
             } else {
@@ -1426,7 +1433,10 @@
                 datasets = [{
                     label: `Total ${modulo === 'todas' ? 'Seleccionado' : modulo.toUpperCase()}`,
                     data: valores,
-                    backgroundColor: paletaColores.slice(0, labels.length)
+                    backgroundColor: paletaColores.slice(0, labels.length),
+                    barPercentage: 0.9,
+                    categoryPercentage: 0.92,
+                    maxBarThickness: 96
                 }];
             }
         } else {
@@ -1504,10 +1514,43 @@
 
     /* =====================================================
        6. INICIALIZACIÓN DE EVENTOS Y REDIBUJADO
-    ===================================================== */
+       ===================================================== */
+    function aplicarFiltroInicialSisPN() {
+        const aniosSel = (window.getAniosSeleccionados?.() || []).map(Number);
+        const mesesSel = (window.getMesesSeleccionados?.() || []).map(Number);
+        const unidadesSel = window.getUnidadesSeleccionadas?.() || [];
+        const jurisSel = window.getJurisdiccionesSeleccionadas?.() || [];
+        const munisSel = window.getMunicipiosSeleccionados?.() || [];
+
+        const hayFiltros = aniosSel.length > 0 || mesesSel.length > 0 || unidadesSel.length > 0 || jurisSel.length > 0 || munisSel.length > 0;
+        if (!hayFiltros) {
+            datosFiltradosSis = [...sisResultadosIniciales];
+            actualizarVistas();
+            return;
+        }
+
+        datosFiltradosSis = sisResultadosIniciales.filter(r => {
+            const a = Number(r.anio || r.año);
+            const m = Number(r.mes);
+            return (aniosSel.length === 0 || aniosSel.includes(a)) &&
+                   (mesesSel.length === 0 || mesesSel.includes(m)) &&
+                   (unidadesSel.length === 0 || unidadesSel.includes(r.nombre_unidad) || unidadesSel.includes(r.clues)) &&
+                   (jurisSel.length === 0 || jurisSel.includes(String(r.jurisdiccion))) &&
+                   (munisSel.length === 0 || munisSel.includes(r.municipio));
+        });
+
+        actualizarVistas();
+        cargarDatosTablaPrincipal();
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         renderSubvariables();
-        actualizarVistas();
+        toggleModoDesglose();
+        aplicarFiltroInicialSisPN();
+
+        document.addEventListener("filtrosInicialesListos", () => {
+            aplicarFiltroInicialSisPN();
+        });
 
         document.getElementById("selectNivelAgrupacion")?.addEventListener("change", () => {
             actualizarVistas();
