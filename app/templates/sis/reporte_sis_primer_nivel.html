@@ -1689,7 +1689,82 @@
 
 <script>
     (function () {
-        // 1. Unifica el filtrado global: actualiza TODO (tabla principal, gráficas de arriba, mensual y tabla 3)
+        function leerAniosSidebar() {
+            const desdeHelper = window.getAniosSeleccionados?.();
+            if (Array.isArray(desdeHelper) && desdeHelper.length > 0) {
+                return desdeHelper.map(Number).filter(Boolean);
+            }
+            return [...document.querySelectorAll(
+                ".sis-filtro-anio:checked, .filtro-anio:checked, input[name='anios']:checked"
+            )].map(cb => Number(cb.value)).filter(Boolean);
+        }
+
+        function leerMesesSidebar() {
+            const desdeHelper = window.getMesesSeleccionados?.();
+            if (Array.isArray(desdeHelper) && desdeHelper.length > 0) {
+                return desdeHelper.map(Number).filter(Boolean);
+            }
+            return [...document.querySelectorAll(
+                ".sis-filtro-mes:checked, .filtro-mes:checked, input[name='meses']:checked"
+            )].map(cb => Number(cb.value)).filter(Boolean);
+        }
+
+        function filtrarLocalAniosMeses(filas) {
+            if (!Array.isArray(filas)) return [];
+            const anios = leerAniosSidebar();
+            const meses = leerMesesSidebar();
+
+            return filas.filter(r => {
+                const anioFila = Number(r.anio ?? r.año);
+                const mesFila = Number(r.mes);
+                const okAnio = anios.length === 0 || !anioFila || anios.includes(anioFila);
+                const okMes = meses.length === 0 || !mesFila || meses.includes(mesFila);
+                return okAnio && okMes;
+            });
+        }
+
+        // Envuelve cargarDatosTablaPrincipal para garantizar el filtro en tabla y gráficas de arriba
+        if (typeof cargarDatosTablaPrincipal === "function") {
+            const originalCargarTabla = cargarDatosTablaPrincipal;
+            cargarDatosTablaPrincipal = async function () {
+                const anios = leerAniosSidebar();
+                const meses = leerMesesSidebar();
+
+                // Asegura que los helpers devuelvan lo marcado si estaban vacíos
+                const prevGetAnios = window.getAniosSeleccionados;
+                const prevGetMeses = window.getMesesSeleccionados;
+                if (anios.length > 0 && (!prevGetAnios || prevGetAnios().length === 0)) {
+                    window.getAniosSeleccionados = () => anios;
+                }
+                if (meses.length > 0 && (!prevGetMeses || prevGetMeses().length === 0)) {
+                    window.getMesesSeleccionados = () => meses;
+                }
+
+                try {
+                    await originalCargarTabla.apply(this, arguments);
+                } finally {
+                    window.getAniosSeleccionados = prevGetAnios;
+                    window.getMesesSeleccionados = prevGetMeses;
+                }
+
+                if (Array.isArray(datosFiltradosSis) && datosFiltradosSis.length > 0) {
+                    const filtrados = filtrarLocalAniosMeses(datosFiltradosSis);
+                    if (filtrados.length > 0 || anios.length > 0 || meses.length > 0) {
+                        datosFiltradosSis = filtrados;
+                        datosActuales = agruparDatos(datosFiltradosSis);
+                        window.paginaActual = 1;
+                        anioActivo = null;
+                        renderTabsAnios(datosActuales);
+                        renderTablaSis();
+                        renderGraficaPorAnio(datosActuales);
+                        renderGraficaPorUnidad(
+                            datosActuales.filter(r => Number(r.anio ?? r.año) === Number(anioActivo))
+                        );
+                    }
+                }
+            };
+        }
+
         window.ejecutarFiltradoSis = async function () {
             if (typeof cargarDatosTablaPrincipal === "function") {
                 await cargarDatosTablaPrincipal();
@@ -1698,42 +1773,9 @@
                 await realizarConsultaBackend();
             }
         };
-
-        // 2. Exponer alias por si el sidebar / menu.html llama a cualquiera de estos nombres
         window.cargarDatosSis = window.ejecutarFiltradoSis;
         window.cargarTablaSis = window.ejecutarFiltradoSis;
         window.ejecutarGraficasSis = window.ejecutarFiltradoSis;
-
-        // 3. Escuchar eventos del sidebar que antes no actualizaban la tabla ni las gráficas superiores
-        const eventosFiltro = [
-            "aplicarFiltroUnidades",
-            "aplicarFiltrosGlobales",
-            "filtrosAplicados",
-            "cambioFiltrosSidebar"
-        ];
-
-        eventosFiltro.forEach((evt) => {
-            document.addEventListener(evt, () => {
-                window.ejecutarFiltradoSis();
-            });
-        });
-
-        // 4. Botón "Aplicar filtros" local (por si existe en la vista)
-        document.getElementById("btnFiltrarSis")?.addEventListener("click", (e) => {
-            e.preventDefault();
-            window.ejecutarFiltradoSis();
-        });
-
-        // 5. Reset global: limpia y vuelve a cargar todo incluyendo tabla y gráficas superiores
-        const ejecutarResetCompleto = () => {
-            if (typeof window.resetearAniosYMesesBaseSis === "function") {
-                window.resetearAniosYMesesBaseSis();
-            }
-            window.ejecutarFiltradoSis();
-        };
-
-        document.addEventListener("solicitarResetFiltros", ejecutarResetCompleto);
-        document.addEventListener("limpiarFiltrosGlobales", ejecutarResetCompleto);
     })();
 </script>
 
