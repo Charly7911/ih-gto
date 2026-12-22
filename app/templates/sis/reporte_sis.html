@@ -128,7 +128,7 @@
 
     let datosActuales = [];
     let datosFiltradosSis = [...sisResultados];
-    let paginaActual = 1;
+    window.paginaActual = 1;
     let anioActivo = null;
 
     // Estado para conmutar etiquetas de datos
@@ -177,7 +177,6 @@
         meta.textContent = ` | ${registro.estatus_inicio} al ${formatearFechaES(registro.fecha_actualizacion)} · ${registro.estatus}`;
     }
 
-    /* Función para recalcular el Total General visible en el encabezado de Gabinete */
     function actualizarTituloGabineteTotal(chart) {
         const elTitulo = document.getElementById("tituloGraficaSis");
         if (!elTitulo) return;
@@ -240,22 +239,19 @@
         return Object.values(mapa);
     }
 
-    /**
-     * Función centralizada para ejecutar el filtro general en este subsistema
-     */
     function ejecutarFiltradoSis() {
         const anios = [...document.querySelectorAll(".sis-filtro-anio:checked")].map(cb => Number(cb.value));
         const meses = [...document.querySelectorAll(".sis-filtro-mes:checked")].map(cb => Number(cb.value));
         const unidades = window.getUnidadesSeleccionadas?.() || [];
 
         const filtrados = sisResultados.filter(r =>
-            (anios.length === 0 || anios.includes(r.anio)) &&
-            (meses.length === 0 || meses.includes(r.mes)) &&
+            (anios.length === 0 || anios.includes(Number(r.anio))) &&
+            (meses.length === 0 || meses.includes(Number(r.mes))) &&
             (unidades.length === 0 || unidades.includes(r.nombre_unidad))
         );
 
         datosActuales = agruparPorAnioUnidad(filtrados);
-        paginaActual = 1;
+        window.paginaActual = 1;
 
         renderTabsAnios(datosActuales);
         renderTablaSis();
@@ -264,7 +260,7 @@
 
         if (anios.length === 0 && meses.length === 0 && unidades.length === 0) {
             datosFiltradosSis = [...sisResultados];
-            const aniosDisponibles = [...new Set(datosFiltradosSis.map(r => r.anio))].sort();
+            const aniosDisponibles = [...new Set(datosFiltradosSis.map(r => r.anio))].sort((a, b) => b - a);
             anioActivo = aniosDisponibles[0];
             const selectDetalle = document.getElementById("filtroSisDetalle");
             if (selectDetalle) selectDetalle.selectedIndex = 0;
@@ -295,7 +291,7 @@
                 e.target.classList.add("active");
 
                 anioActivo = anio;
-                paginaActual = 1;
+                window.paginaActual = 1;
 
                 renderTablaSis();
                 renderGraficaPorUnidad(datosActuales.filter(r => r.anio === anioActivo));
@@ -304,9 +300,7 @@
             tabs.appendChild(li);
         });
 
-        if (anios.length > 0) {
-            anioActivo = anios[0];
-        }
+        anioActivo = anios.length > 0 ? anios[0] : null;
     }
 
     function renderTablaSis() {
@@ -323,7 +317,7 @@
 
         const indicador = document.getElementById("filtroIndicador")?.value || "sis";
         const datosFiltrados = datosActuales.filter(r => r.anio === anioActivo);
-        const inicio = (paginaActual - 1) * FILAS_POR_PAGINA;
+        const inicio = (window.paginaActual - 1) * FILAS_POR_PAGINA;
         const paginaDatos = datosFiltrados.slice(inicio, inicio + FILAS_POR_PAGINA);
 
         let columnas = ["Año", "CLUES", "Unidad"];
@@ -379,10 +373,10 @@
         const totalPaginas = Math.ceil(datosFiltrados.length / FILAS_POR_PAGINA);
         for (let i = 1; i <= totalPaginas; i++) {
             const li = document.createElement("li");
-            li.className = `page-item ${i === paginaActual ? "active" : ""}`;
+            li.className = `page-item ${i === window.paginaActual ? "active" : ""}`;
             li.innerHTML = `<button class="page-link">${i}</button>`;
             li.onclick = () => {
-                paginaActual = i;
+                window.paginaActual = i;
                 renderTablaSis();
             };
             paginacion.appendChild(li);
@@ -390,7 +384,7 @@
     }
 
     /* ==========================================================================
-       5. RENDERICIÓN DE GRÁFICAS (CHART.JS)
+       5. RENDERIZADO DE GRÁFICAS (CHART.JS)
        ========================================================================== */
     function renderGraficaPorAnio(data) {
         const porAnio = {};
@@ -427,16 +421,12 @@
                     }
                 },
                 plugins: {
-                    legend: {
-                        display: false
-                    },
+                    legend: { display: false },
                     datalabels: {
-                        // 🔑 1. Centra la etiqueta dentro de la barra
                         anchor: 'center',
                         align: 'center',
-                        // 🔑 2. Color blanco para buena legibilidad sobre las barras
                         color: '#ffffff',
-                        formatter: (val) => val > 0 ? (typeof fmt === 'function' ? fmt(val) : Number(val).toLocaleString("es-MX")) : '',
+                        formatter: (val) => val > 0 ? fmt(val) : '',
                         font: { weight: 'bold', size: 11 }
                     },
                     tooltip: {
@@ -450,8 +440,6 @@
             }
         });
     }
-
-    
 
     function renderGraficaPorUnidad(data) {
         const unidadesSeleccionadas = window.getUnidadesSeleccionadas?.() || [];
@@ -612,12 +600,12 @@
         const resumen = {};
 
         data
-            .filter(r => aniosSeleccionados.length === 0 || aniosSeleccionados.includes(r.anio))
+            .filter(r => aniosSeleccionados.length === 0 || aniosSeleccionados.includes(Number(r.anio)))
             .forEach(r => {
                 if (!r.mes) return;
                 const mes = Number(r.mes);
                 const anio = r.anio;
-                let valor = (detalle && r[detalle] !== undefined) ? (Number(r[detalle]) || 0) : 0;
+                const valor = (detalle && r[detalle] !== undefined) ? (Number(r[detalle]) || 0) : 0;
                 const key = `Total ${anio}`;
 
                 if (!resumen[key]) resumen[key] = {};
@@ -669,59 +657,63 @@
     }
 
     /* ==========================================================================
-           6. LISTENERS E INICIALIZACIÓN Y EXPOSICIÓN GLOBAL
-           ========================================================================== */
-
-    // A) EXPOSICIÓN GLOBAL PARA MENÚ LATERAL (Permite la invocación directa desde menu.html)
+       6. LISTENERS E INICIALIZACIÓN Y EXPOSICIÓN GLOBAL
+       ========================================================================== */
     window.cargarDatosSis = ejecutarFiltradoSis;
     window.cargarTablaSis = ejecutarFiltradoSis;
     window.ejecutarGraficasSis = ejecutarFiltradoSis;
 
-    // B) FUNCIÓN PARA REINICIAR Y LIMPIAR EL SUBSISTEMA DE SIS
     function resetearFiltrosSis() {
-        // 1. Desmarcar checkboxes locales de SIS
         document.querySelectorAll(".sis-filtro-anio, .sis-filtro-mes").forEach(cb => cb.checked = false);
 
-        // 2. Restaurar variables de estado al origen de datos original
-        datosActuales = agruparPorAnioUnidad(sisResultados);
-        datosFiltradosSis = [...sisResultados];
-        paginaActual = 1;
+        if (typeof window.resetearAniosYMesesBaseSis === "function") {
+            window.resetearAniosYMesesBaseSis();
+        }
 
-        // 3. Resetear selectores desplegables
+        window.paginaActual = 1;
+
         const selectDetalle = document.getElementById("filtroSisDetalle");
         if (selectDetalle) selectDetalle.selectedIndex = 0;
 
-        // 4. Volver a renderizar componentes visuales limpia la vista
-        renderTabsAnios(datosActuales);
-        renderTablaSis();
-        renderGraficaPorAnio(datosActuales);
-        renderGraficaPorUnidad(datosActuales.filter(r => r.anio === anioActivo));
-        graficaSisPorMes(datosFiltradosSis);
+        ejecutarFiltradoSis();
     }
 
-    // Exponer la función de reset a window por si menu.html la invoca directamente
     window.limpiarFiltrosSis = resetearFiltrosSis;
 
     document.addEventListener("DOMContentLoaded", () => {
-        // Carga Inicial
-        datosActuales = agruparPorAnioUnidad(sisResultados);
-
-        renderTabsAnios(datosActuales);
-        renderTablaSis();
-        renderGraficaPorAnio(datosActuales);
-        renderGraficaPorUnidad(datosActuales.filter(r => r.anio === anioActivo));
-
         const filtroIndicador = document.getElementById("filtroIndicador");
         if (filtroIndicador) {
             cargarDetalleSis(filtroIndicador.value);
 
             filtroIndicador.addEventListener("change", function () {
                 cargarDetalleSis(this.value);
-                const aniosDisponibles = [...new Set(datosFiltradosSis.map(r => r.anio))].sort();
-                anioActivo = aniosDisponibles[0];
                 graficaSisPorMes(datosFiltradosSis);
             });
         }
+
+        // Carga inicial respetando los años y meses ya marcados por el sidebar
+        const hayFiltrosIniciales =
+            document.querySelectorAll(".sis-filtro-anio:checked, .sis-filtro-mes:checked").length > 0 ||
+            (window.getUnidadesSeleccionadas?.().length || 0) > 0;
+
+        if (hayFiltrosIniciales) {
+            ejecutarFiltradoSis();
+        } else {
+            datosActuales = agruparPorAnioUnidad(sisResultados);
+            datosFiltradosSis = [...sisResultados];
+            renderTabsAnios(datosActuales);
+            renderTablaSis();
+            renderGraficaPorAnio(datosActuales);
+            renderGraficaPorUnidad(datosActuales.filter(r => r.anio === anioActivo));
+            graficaSisPorMes(datosFiltradosSis);
+        }
+
+        // Si el sidebar dispara filtrosInicialesListos después, re-evalúa solo si ya había filtros
+        document.addEventListener("filtrosInicialesListos", () => {
+            if (document.querySelectorAll(".sis-filtro-anio:checked, .sis-filtro-mes:checked").length > 0) {
+                ejecutarFiltradoSis();
+            }
+        });
 
         // Listener filtro detalle interno
         document.getElementById("filtroSisDetalle")?.addEventListener("change", () => {
@@ -753,11 +745,7 @@
             ejecutarFiltradoSis();
         });
 
-        // ==========================================================================
-        // C) ESCUCHADORES DE EVENTOS GLOBALES (MENÚ LATERAL)
-        // ==========================================================================
-
-        // Escuchar cuando se hace clic en "Aplicar" en Unidades
+        // Escuchadores globales desde el menú lateral
         document.addEventListener("aplicarFiltroUnidades", () => {
             ejecutarFiltradoSis();
         });
@@ -766,7 +754,6 @@
             ejecutarFiltradoSis();
         });
 
-        // Escuchar cuando se hace clic en "Limpiar" en el menú lateral
         document.addEventListener("solicitarResetFiltros", () => {
             resetearFiltrosSis();
         });
@@ -774,10 +761,6 @@
         document.addEventListener("limpiarFiltrosGlobales", () => {
             resetearFiltrosSis();
         });
-
-        // Carga inicial gráfica mensual
-        datosFiltradosSis = [...sisResultados];
-        graficaSisPorMes(datosFiltradosSis);
     });
 </script>
 {% endblock %}
