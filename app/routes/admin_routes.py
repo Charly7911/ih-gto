@@ -1,4 +1,4 @@
-
+import json
 import numpy as np
 import pandas as pd
 import zipfile
@@ -22,28 +22,106 @@ ROLES = [
     {'id': 6, 'nombre': 'Administrador'}
 ]
 
-@admin.route('/')
-@login_required
-def dashboard():
-    if current_user.rol_id != 6:
-        flash("Acceso no autorizado.")
-        return redirect(url_for('main.dashboard'))
-    return render_template('admin/dashboard.html')
+ROLES_MAP = {r['id']: r['nombre'] for r in ROLES}
+ROL_ADMIN_ID = 6
+
+
+def obtener_nombre_rol(rol_id):
+    return ROLES_MAP.get(rol_id, f"Rol {rol_id}" if rol_id is not None else "Sin rol")
 
 
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if not current_user.is_authenticated or current_user.rol_id != 6:
-            flash('No tienes permisos para acceder a esta página.', 'danger')
-            return redirect(url_for('admin.dashboard'))
+        if not current_user.is_authenticated:
+            if request.path.startswith("/api/") or request.is_json:
+                return jsonify({"status": "error", "message": "No autenticado"}), 401
+            return redirect(url_for("auth.login", next=request.url))
+
+        rol_actual = getattr(current_user, "rol_id", None)
+        if rol_actual != ROL_ADMIN_ID:
+            if request.path.startswith("/api/") or request.is_json:
+                return jsonify({"status": "error", "message": "No tienes permisos de administrador"}), 403
+            flash("No tienes permisos para acceder a esta página.", "danger")
+            return redirect(url_for("main.dashboard"))
+
         return f(*args, **kwargs)
     return decorated_function
+
+
+@admin.route('/')
+@login_required
+@admin_required
+def dashboard():
+    return render_template('admin/dashboard.html')
+
+
+@admin.route("/auditoria")
+@login_required
+@admin_required
+def vista_auditoria():
+    return render_template("admin/auditoria.html")
 
 
 def _get_field(name, default=''):
     val = request.form.get(name, default)
     return val.strip() if isinstance(val, str) else default
+
+
+@admin.route("/api/auditoria")
+@login_required
+@admin_required
+def api_auditoria():
+    usuario = (request.args.get("usuario") or "").strip()
+    accion = (request.args.get("accion") or "").strip()
+    fecha_desde = (request.args.get("desde") or "").strip()
+    fecha_hasta = (request.args.get("hasta") or "").strip()
+
+    try:
+        limite = min(max(int(request.args.get("limit", 100)), 1), 500)
+    except (TypeError, ValueError):
+        limite = 100
+
+    where = ["1=1"]
+    params = []
+
+    if usuario:
+        where.append("username LIKE %s")
+        params.append(f"%{usuario}%")
+    if accion:
+        where.append("accion = %s")
+        params.append(accion)
+    if fecha_desde:
+        where.append("creado_en >= %s")
+        params.append(f"{fecha_desde} 00:00:00")
+    if fecha_hasta:
+        where.append("creado_en <= %s")
+        params.append(f"{fecha_hasta} 23:59:59")
+
+    sql = f"""
+        SELECT id, user_id, username, rol, accion, ruta, metodo, detalle, ip_address, creado_en
+        FROM audit_logs
+        WHERE {' AND '.join(where)}
+        ORDER BY creado_en DESC, id DESC
+        LIMIT %s
+    """
+    params.append(limite)
+
+    cursor = mysql.connection.cursor(MySQLdb.cursors.DictCursor)
+    try:
+        cursor.execute(sql, params)
+        filas = cursor.fetchall() or []
+        for f in filas:
+            if f.get("creado_en"):
+                f["creado_en"] = str(f["creado_en"])
+            if isinstance(f.get("detalle"), (bytes, bytearray, str)):
+                try:
+                    f["detalle"] = json.loads(f["detalle"])
+                except Exception:
+                    pass
+        return jsonify({"status": "success", "data": filas})
+    finally:
+        cursor.close()
 
 
 # ------------------------------
