@@ -5,7 +5,6 @@
         <h1>Indicador Hospitalario</h1>
     </div>
 
-
     <style>
         /* Estilos para menú principal */
         .nav {
@@ -13,13 +12,14 @@
             padding: 0;
             margin: 0;
             display: flex;
+            align-items: center;
         }
 
         .nav li {
             position: relative;
         }
 
-        .nav>li {
+        .nav > li {
             margin-right: 20px;
         }
 
@@ -61,26 +61,23 @@
             <li>
                 <a href="#">Cargas ▾</a>
                 <ul>
-                    <li><a href="{{ url_for('admin.subir_zip_urgencias') }}"> Urgencias</a></li>
-                    <li><a href="{{ url_for('admin.subir_zip_egresos') }}"> Egresos</a></li>
-                    <li><a href="{{ url_for('admin.subir_sinerhias') }}"> Sinerhias</a></li>
-                     <li><a href="{{ url_for('admin.subir_csv_sis') }}"> SIS</a></li>
-                     
+                    <li><a href="{{ url_for('admin.subir_zip_urgencias') }}">Urgencias</a></li>
+                    <li><a href="{{ url_for('admin.subir_zip_egresos') }}">Egresos</a></li>
+                    <li><a href="{{ url_for('admin.subir_sinerhias') }}">Sinerhias</a></li>
+                    <li><a href="{{ url_for('admin.subir_csv_sis') }}">SIS</a></li>
                 </ul>
             </li>
-
-            <li> <a href="{{ url_for('urgencias.reporte_urgencias') }}">Urgencias</a></li>
-
-
-
+            <li><a href="{{ url_for('urgencias.reporte_urgencias') }}">Urgencias</a></li>
+            <li><a href="{{ url_for('admin.vista_reportes') }}">Reportes</a></li>
+            {% if current_user.is_authenticated and current_user.rol_id == 6 %}
+                <li><a href="{{ url_for('admin.vista_auditoria') }}">🛡️ Auditoría</a></li>
+            {% endif %}
             <li><a href="{{ url_for('main.login') }}">🔒 Cerrar sesión</a></li>
-
-             <li><a href="{{ url_for('admin.vista_reportes') }}">Reportes</a></li>
         </ul>
     </nav>
 
     <div class="usuario-badge">
         <img src="{{ url_for('static', filename='img/usuario.png') }}" alt="Usuario" class="usuario-img">
-        <span>{{ session['nombre_usuario'] }}</span>
+        <span>{{ session.get('nombre_usuario') or current_user.nombre_usuario or 'Usuario' }}</span>
     </div>
 </header>
