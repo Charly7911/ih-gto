@@ -1,4 +1,5 @@
 from datetime import timedelta
+import json
 
 import pymysql
 pymysql.install_as_MySQLdb()  # ⚡ IMPORTANTE: llamar la función
@@ -13,6 +14,18 @@ from config import Config
 csrf = CSRFProtect()
 mysql = MySQL()
 login_manager = LoginManager()
+
+RUTAS_AUDITADAS_GET = (
+    "/sis_primer_nivel/",
+    "/urgencias/",
+    "/egresos/",
+    "/reportes/",
+    "/indicador/",
+    "/grafica/",
+    "/agenda/",
+    "/admin/",
+    "/admin/auditoria",
+)
 
 
 def create_app():
@@ -94,6 +107,55 @@ def create_app():
             logout_user()
             flash('Tu cuenta ha sido desactivada.', 'warning')
             return redirect(url_for('main.login'))
+
+    # --------------------------------------
+    # AUDITORÍA AUTOMÁTICA DE VISTAS Y FILTROS
+    # --------------------------------------
+    @app.after_request
+    def auditar_movimientos_automaticos(response):
+        if response.status_code >= 400:
+            return response
+
+        if not getattr(current_user, 'is_authenticated', False):
+            return response
+
+        ruta = request.path or ''
+        metodo = request.method
+
+        if (
+            ruta.startswith('/static/')
+            or ruta.startswith('/admin/api/auditoria')
+            or ruta.endswith('/api/exportar-desagregado-csv')
+        ):
+            return response
+
+        payload = request.get_json(silent=True) if metodo == 'POST' else None
+        accion = None
+        detalle = None
+
+        if metodo == 'POST' and '/api/filtrar' in ruta:
+            accion = 'FILTRAR_SIS'
+            payload = payload or {}
+            detalle = {
+                'anios': payload.get('anios', []),
+                'meses': payload.get('meses', []),
+                'jurisdicciones': payload.get('jurisdicciones', []),
+                'municipios': payload.get('municipios', []),
+                'unidades_count': len(payload.get('unidades') or []),
+                'modo_desglose': payload.get('modo_desglose'),
+            }
+        elif metodo == 'GET' and any(ruta.startswith(p) for p in RUTAS_AUDITADAS_GET):
+            accion = 'VER_MODULO'
+            detalle = {'status': response.status_code}
+
+        if accion:
+            try:
+                from app.utils.auditoria import registrar_auditoria
+                registrar_auditoria(accion, detalle=detalle)
+            except Exception as e:
+                app.logger.warning(f'Auditoría automática omitida ({accion}): {e}')
+
+        return response
 
     # --------------------------------------
     # CARGA DE USUARIO (Flask-Login)

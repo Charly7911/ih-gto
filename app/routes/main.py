@@ -5,6 +5,7 @@ from flask_login import login_required, login_user, current_user, logout_user
 from app import mysql
 from app.models import User
 from app.routes.forms import LoginForm
+from app.utils.auditoria import registrar_auditoria
 
 main = Blueprint('main', __name__)
 
@@ -32,6 +33,11 @@ def login():
             user_data = cursor.fetchone()
 
             if not user_data:
+                registrar_auditoria(
+                    'LOGIN_FALLIDO',
+                    username=username,
+                    detalle={'motivo': 'usuario_no_existe'}
+                )
                 flash('Usuario o contraseña incorrectos.', 'danger')
                 return render_template(
                     'bienvenida/bienvenida.html', form=form, mostrar_login=True
@@ -52,12 +58,26 @@ def login():
             )
 
             if not user.check_password(password):
+                registrar_auditoria(
+                    'LOGIN_FALLIDO',
+                    user_id=user.id,
+                    username=user.username,
+                    rol_id=user.rol_id,
+                    detalle={'motivo': 'password_incorrecto'}
+                )
                 flash('Usuario o contraseña incorrectos.', 'danger')
                 return render_template(
                     'bienvenida/bienvenida.html', form=form, mostrar_login=True
                 )
 
             if not getattr(user, 'activo', True):
+                registrar_auditoria(
+                    'LOGIN_FALLIDO',
+                    user_id=user.id,
+                    username=user.username,
+                    rol_id=user.rol_id,
+                    detalle={'motivo': 'usuario_inactivo'}
+                )
                 flash('Tu usuario está desactivado. Contacta al administrador.', 'warning')
                 return render_template(
                     'bienvenida/bienvenida.html', form=form, mostrar_login=True
@@ -68,6 +88,15 @@ def login():
             session.permanent = False
             session['user_id'] = user.id
             session['user_rol'] = user.rol_id
+            session['nombre_usuario'] = user.nombre
+
+            registrar_auditoria(
+                'LOGIN',
+                user_id=user.id,
+                username=user.username,
+                rol_id=user.rol_id,
+                detalle={'metodo': 'password'}
+            )
 
             current_app.logger.info(
                 f'LOGIN EXITOSO: {current_user.username} (ID: {current_user.id})'
@@ -90,20 +119,22 @@ def login():
 @main.route('/logout')
 @login_required
 def logout():
+    registrar_auditoria(
+        'LOGOUT',
+        user_id=getattr(current_user, 'id', None),
+        username=getattr(current_user, 'username', None),
+        rol_id=getattr(current_user, 'rol_id', None)
+    )
     logout_user()
     session.clear()
 
-    flash(
-        "Sesión cerrada correctamente.",
-        "success"
-    )
-
+    flash("Sesión cerrada correctamente.", "success")
     return redirect(url_for('bienvenida.inicio'))
 
 
 @main.route('/acceso-admin')
 def acceso_admin():
-    return render_template('login.html')
+    return render_template('login.html', form=LoginForm())
 
 
 
