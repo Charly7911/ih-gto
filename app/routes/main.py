@@ -1,13 +1,52 @@
 # app/routes/main.py
+import json
 import MySQLdb
-from flask import Blueprint, current_app, flash, render_template, redirect, session, url_for
+from flask import Blueprint, current_app, flash, render_template, redirect, request, session, url_for
 from flask_login import login_required, login_user, current_user, logout_user
 from app import mysql
 from app.models import User
 from app.routes.forms import LoginForm
-from app.utils.auditoria import registrar_auditoria
 
 main = Blueprint('main', __name__)
+
+ROLES_NOMBRES = {
+    1: 'Usuario',
+    6: 'Administrador',
+}
+
+
+def _registrar_auditoria_auth(accion, user_id=None, username=None, rol_id=None, detalle=None):
+    ip = request.headers.get('X-Forwarded-For', request.remote_addr)
+    if ip and ',' in ip:
+        ip = ip.split(',')[0].strip()
+    ua = (request.headers.get('User-Agent') or '')[:255]
+    rol_texto = ROLES_NOMBRES.get(rol_id, f'Rol {rol_id}' if rol_id is not None else None)
+
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute(
+            """
+            INSERT INTO audit_logs
+                (user_id, username, rol, accion, ruta, metodo, detalle, ip_address, user_agent)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                user_id,
+                username,
+                rol_texto,
+                accion,
+                request.path[:255],
+                request.method,
+                json.dumps(detalle, ensure_ascii=False) if detalle is not None else None,
+                ip,
+                ua,
+            ),
+        )
+        mysql.connection.commit()
+    except Exception as e:
+        current_app.logger.warning(f'No se pudo guardar auditoría ({accion}): {e}')
+    finally:
+        cursor.close()
 
 
 # -----------------------------
@@ -33,7 +72,7 @@ def login():
             user_data = cursor.fetchone()
 
             if not user_data:
-                registrar_auditoria(
+                _registrar_auditoria_auth(
                     'LOGIN_FALLIDO',
                     username=username,
                     detalle={'motivo': 'usuario_no_existe'}
@@ -58,7 +97,7 @@ def login():
             )
 
             if not user.check_password(password):
-                registrar_auditoria(
+                _registrar_auditoria_auth(
                     'LOGIN_FALLIDO',
                     user_id=user.id,
                     username=user.username,
@@ -71,7 +110,7 @@ def login():
                 )
 
             if not getattr(user, 'activo', True):
-                registrar_auditoria(
+                _registrar_auditoria_auth(
                     'LOGIN_FALLIDO',
                     user_id=user.id,
                     username=user.username,
@@ -90,7 +129,7 @@ def login():
             session['user_rol'] = user.rol_id
             session['nombre_usuario'] = user.nombre
 
-            registrar_auditoria(
+            _registrar_auditoria_auth(
                 'LOGIN',
                 user_id=user.id,
                 username=user.username,
@@ -119,7 +158,7 @@ def login():
 @main.route('/logout')
 @login_required
 def logout():
-    registrar_auditoria(
+    _registrar_auditoria_auth(
         'LOGOUT',
         user_id=getattr(current_user, 'id', None),
         username=getattr(current_user, 'username', None),
@@ -134,7 +173,7 @@ def logout():
 
 @main.route('/acceso-admin')
 def acceso_admin():
-    return render_template('login.html', form=LoginForm())
+    return render_template('login.html')
 
 
 
